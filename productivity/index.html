@@ -560,6 +560,18 @@ tr.flash td, .chip.flash { animation: flash 1.8s ease-out; }
 .ef-tile small { font-size: 11px; color: var(--faint); margin-bottom: 4px; }
 @media (max-width: 760px) { .ef-grid { grid-template-columns: 1fr; } }
 </style>
+<style id="lifemap-link2-style">
+/* ───────── ربط الروتين بالعادات ───────── */
+.rl-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rl-list { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.rl-row { display: grid; grid-template-columns: 1fr auto minmax(140px, 230px); align-items: center; gap: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r2); padding: 8px 12px; }
+.rl-item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.rl-item small { color: var(--faint); margin-inline-start: 6px; }
+.rl-arrow { color: var(--green); font-size: 15px; }
+.rl-sel { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: 8px; padding: 6px 8px; color: var(--text); font: inherit; font-size: 12.5px; }
+.rl-sel:focus { outline: none; border-color: var(--accent); }
+@media (max-width: 620px) { .rl-row { grid-template-columns: 1fr; gap: 6px; } .rl-arrow { display: none; } }
+</style>
 </head>
 <body>
 <div id="auth" class="auth hidden"></div>
@@ -3040,6 +3052,144 @@ setLang = function (l) {
   if (user && typeof S === 'object' && S && relocalizeSeedData(S)) save();
   user ? render() : renderAuth();
 };
+
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   ربط الروتين بالعادات — تأشيرة واحدة تكفي
+   بند الروتين ⟷ عادة. التأشير في أيّهما يملأ الآخر.
+   عادة مرتبطة بعدة بنود (كالصلوات الخمس) تكتمل حين تكتمل كلها.
+   ═══════════════════════════════════════════════════════════════════ */
+const TX4 = {
+  rlTitle: ['ربط الروتين بالعادات', 'Lier la routine aux habitudes', 'Link routine to habits'],
+  rlSub: ['أشّر مرة واحدة في أيّهما شئت، ويُملأ الآخر تلقائيًا', 'Cochez une seule fois, l\'autre se remplit tout seul', 'Tick once in either, the other fills itself'],
+  rlOn: ['مفعّل', 'Activé', 'On'],
+  rlOff: ['معطّل', 'Désactivé', 'Off'],
+  rlNone: ['بلا ربط', 'Non lié', 'Not linked'],
+  rlAuto: ['استعادة الربط التلقائي', 'Rétablir les liens par défaut', 'Restore default links'],
+  rlClear: ['فك كل الروابط', 'Tout délier', 'Unlink all'],
+  rlRule: ['العادة المرتبطة بعدة بنود (كالصلوات الخمس) لا تكتمل إلا باكتمالها كلها. والعكس صحيح: تأشير العادة يؤشّر بنودها.', 'Une habitude liée à plusieurs éléments (les cinq prières) n\'est validée que lorsque tous le sont. Et inversement : cocher l\'habitude coche ses éléments.', 'A habit linked to several items (the five prayers) completes only when all of them do. And the reverse: ticking the habit ticks its items.'],
+  rlModeNote: ['الربط يعمل مع العادات البسيطة (علامة صح) فقط، لا مع عادات المستويات أو الكمية.', 'Le lien ne vaut que pour les habitudes simples (case à cocher), pas pour les niveaux ou quantités.', 'Linking works for simple check habits only, not for level or amount habits.'],
+  rlLinked: ['العادات المرتبطة بالروتين', 'Habitudes liées à la routine', 'Habits linked to the routine'],
+  rlLinkedSub: ['تُملأ تلقائيًا من روتينك اليومي', 'Remplies automatiquement depuis votre routine', 'Filled automatically from your routine'],
+  rlNoLinks: ['لا روابط بعد.', 'Aucun lien.', 'No links yet.'],
+  rlItems: ['بند', 'élément', 'item'],
+  rlCount: ['روابط نشطة', 'Liens actifs', 'Active links'],
+};
+['ar', 'fr', 'en'].forEach((L, i) => { for (const k in TX4) T[L][k] = TX4[k][i]; });
+
+/* بند الروتين (بالفهرس في SEED) ← فهرس العادة */
+const RL_DEFAULT = { morning: { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 6, 8: 10, 9: 8 }, evening: { 0: 0, 1: 0, 4: 0, 5: 1, 6: 5, 7: 0, 9: 9 } };
+
+function lm4Normalize(s) {
+  if (!s.routeLink || typeof s.routeLink !== 'object') s.routeLink = {};
+  if (typeof s.linkOn !== 'boolean') s.linkOn = true;
+  if (!s.rlSeeded) { autoLinkInto(s); s.rlSeeded = true; }
+  const ids = new Set([...(s.routine.morning || []), ...(s.routine.evening || [])].map(r => r.id));
+  const hids = new Set((s.habits || []).map(h => h.id));
+  for (const rid in s.routeLink) if (!ids.has(rid) || !hids.has(s.routeLink[rid])) delete s.routeLink[rid];
+  return s;
+}
+/* يبني الروابط الافتراضية بمطابقة الأسماء المبذورة في أي لغة */
+function autoLinkInto(s) {
+  const habitIdx = new Map();
+  (s.habits || []).forEach(h => { const i = SEED_MAP.habits[normSeed(h.name)]; if (i !== undefined && !habitIdx.has(i)) habitIdx.set(i, h.id); });
+  let n = 0;
+  ['morning', 'evening'].forEach(part => ((s.routine || {})[part] || []).forEach(r => {
+    const ri = SEED_MAP[part][normSeed(r.task)];
+    if (ri === undefined) return;
+    const hi = RL_DEFAULT[part][ri];
+    if (hi === undefined) return;
+    const hid = habitIdx.get(hi);
+    if (hid) { s.routeLink[r.id] = hid; n++; }
+  }));
+  return n;
+}
+const __normalize3 = normalize;
+normalize = function (s) { return lm4Normalize(__normalize3(s)); };
+
+/* ───────── المزامنة ───────── */
+const routineIdsFor = hid => routineItems().filter(r => S.routeLink[r.id] === hid).map(r => r.id);
+const rlLinkable = h => h && hMode(h) === 'check';
+function setLogged(log, k, id, on) {
+  const a = log[k] || (log[k] = []), i = a.indexOf(id);
+  if (on && i < 0) a.push(id);
+  if (!on && i >= 0) a.splice(i, 1);
+  if (!a.length) delete log[k];
+}
+function syncHabitFromRoutine(rid, k) {
+  if (!S.linkOn) return;
+  const hid = S.routeLink[rid]; if (!hid) return;
+  const h = S.habits.find(x => x.id === hid); if (!rlLinkable(h)) return;
+  const sibs = routineIdsFor(hid); if (!sibs.length) return;
+  const done = (S.routineLog[k] || []);
+  setLogged(S.habitLog, k, hid, sibs.every(id => done.includes(id)));
+}
+function syncRoutineFromHabit(hid, k) {
+  if (!S.linkOn) return;
+  const h = S.habits.find(x => x.id === hid); if (!rlLinkable(h)) return;
+  const sibs = routineIdsFor(hid); if (!sibs.length) return;
+  const on = habitDone(k, hid);
+  sibs.forEach(rid => setLogged(S.routineLog, k, rid, on));
+}
+
+toggleRoutine = function (id) {
+  const k = selDay || today();
+  toggle(S.routineLog, k, id);
+  syncHabitFromRoutine(id, k);
+  commit();
+};
+const __toggleHabit1 = toggleHabit;
+toggleHabit = function (id, k) {
+  const h = S.habits.find(x => x.id === id);
+  if (!S.linkOn || !rlLinkable(h) || !routineIdsFor(id).length) return __toggleHabit1(id, k);
+  toggle(S.habitLog, k, id);
+  if (S.habitVal[k]) { delete S.habitVal[k][id]; if (!Object.keys(S.habitVal[k]).length) delete S.habitVal[k]; }
+  syncRoutineFromHabit(id, k);
+  commit();
+};
+
+/* ───────── الإدارة ───────── */
+function setRouteLink(rid, hid) { if (hid) S.routeLink[rid] = hid; else delete S.routeLink[rid]; commit(); }
+function setLinkOn(v) { S.linkOn = !!v; commit(); }
+function restoreAutoLinks() { S.routeLink = {}; autoLinkInto(S); commit(); }
+function clearAllLinks() { confirmDel(() => { S.routeLink = {}; }); }
+
+function linkCard() {
+  const items = routineItems(), checkHabits = S.habits.filter(rlLinkable);
+  const count = items.filter(r => S.routeLink[r.id]).length;
+  const opts = rid => [`<option value="">${esc(t('rlNone'))}</option>`,
+    ...checkHabits.map(h => `<option value="${h.id}"${S.routeLink[rid] === h.id ? ' selected' : ''}>${esc(h.emoji)} ${esc(h.name)}</option>`)].join('');
+  const rows = items.map(r => {
+    const hid = S.routeLink[r.id], h = hid && S.habits.find(x => x.id === hid);
+    return `<div class="rl-row"><span class="rl-item">${esc(r.emoji || '•')} <b>${esc(r.task)}</b> <small class="num">${esc(r.time || '')}</small></span>
+      <span class="rl-arrow">${h ? '⇄' : '—'}</span>
+      <select class="rl-sel" onchange="setRouteLink('${r.id}', this.value)" aria-label="${esc(r.task)}">${opts(r.id)}</select></div>`;
+  }).join('');
+  const seg = `<div class="seg">${[[true, t('rlOn')], [false, t('rlOff')]].map(([v, l]) => `<button class="${S.linkOn === v ? 'on' : ''}" onclick="setLinkOn(${v})">${l}</button>`).join('')}</div>`;
+  return card(t('rlTitle'),
+    `<div class="rl-head"><p class="lm-note" style="margin:0;flex:1">${t('rlSub')}</p>${seg}</div>
+     <div class="stat2" style="margin-top:12px"><div><b class="num" style="color:${count ? 'var(--green)' : 'var(--faint)'}">${count}</b>${t('rlCount')}</div><div><b class="num">${items.length}</b>${t('rlItems')}</div></div>
+     <div class="rl-list">${rows}</div>
+     <p class="lm-note">${t('rlRule')}</p><p class="lm-note">${t('rlModeNote')}</p>`,
+    `<button class="link" onclick="restoreAutoLinks()">${t('rlAuto')}</button><button class="link" onclick="clearAllLinks()">${t('rlClear')}</button>`);
+}
+const __daily1 = PAGES.daily;
+PAGES.daily = function () { return __daily1.call(PAGES) + linkCard(); };
+
+function linkedHabitsCard() {
+  const map = new Map();
+  routineItems().forEach(r => { const hid = S.routeLink[r.id]; if (hid) (map.get(hid) || map.set(hid, []).get(hid)).push(r); });
+  if (!map.size) return card(t('rlLinked'), `<div class="empty">${t('rlNoLinks')}</div>`, `<button class="link" onclick="go('daily')">${t('rlTitle')}</button>`);
+  const body = [...map.entries()].map(([hid, rs]) => {
+    const h = S.habits.find(x => x.id === hid); if (!h) return '';
+    return `<div class="row"><div class="row-main"><div class="row-title">${esc(h.emoji)} ${esc(h.name)} <span class="badge" style="color:var(--green)">⇄ ${rs.length}</span></div>
+      <div class="chips" style="margin-top:6px">${rs.map(r => `<span class="chip">${esc(r.emoji || '•')} ${esc(r.task)}</span>`).join('')}</div></div></div>`;
+  }).join('');
+  return card(t('rlLinked'), `<p class="lm-note" style="margin:0 0 12px">${t('rlLinkedSub')}</p>` + body, `<button class="link" onclick="go('daily')">${t('rlTitle')}</button>`);
+}
+const __habits0 = PAGES.habits;
+PAGES.habits = function () { return __habits0.call(PAGES) + linkedHabitsCard(); };
 
 </script>
 </body>
