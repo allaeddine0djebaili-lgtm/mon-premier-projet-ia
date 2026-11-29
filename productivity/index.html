@@ -3191,6 +3191,76 @@ function linkedHabitsCard() {
 const __habits0 = PAGES.habits;
 PAGES.habits = function () { return __habits0.call(PAGES) + linkedHabitsCard(); };
 
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   تصحيح الربط: يشمل عادات المستويات والكمية أيضًا
+   «الصلاة في وقتها» عادة بمستويات ومرتبطة بخمس صلوات — كانت تُتخطّى.
+   ═══════════════════════════════════════════════════════════════════ */
+T.ar.rlModeNote = 'عادة بمستويات أو كمية: تأشير الروتين يحسبها منجزة كاملة دون تحديد المستوى، وتستطيع تحديده بعدها من صفحة العادات.';
+T.fr.rlModeNote = 'Habitude à niveaux ou quantité : cocher la routine la valide entièrement sans choisir le niveau ; vous pourrez le préciser ensuite depuis les habitudes.';
+T.en.rlModeNote = 'A level or amount habit: ticking the routine marks it fully done without choosing the level; you can set it afterwards from the habits page.';
+T.ar.rlLv = 'بمستويات';
+T.fr.rlLv = 'à niveaux';
+T.en.rlLv = 'levelled';
+
+const rlClearVal = (hid, k) => { if (S.habitVal && S.habitVal[k]) { delete S.habitVal[k][hid]; if (!Object.keys(S.habitVal[k]).length) delete S.habitVal[k]; } };
+
+syncHabitFromRoutine = function (rid, k) {
+  if (!S.linkOn) return;
+  const hid = S.routeLink[rid]; if (!hid) return;
+  const h = S.habits.find(x => x.id === hid); if (!h) return;
+  const sibs = routineIdsFor(hid); if (!sibs.length) return;
+  const done = S.routineLog[k] || [], on = sibs.every(id => done.includes(id));
+  if (on === habitDone(k, hid)) return;
+  setLogged(S.habitLog, k, hid, on);
+  if (!on) rlClearVal(hid, k);
+};
+
+syncRoutineFromHabit = function (hid, k) {
+  if (!S.linkOn) return;
+  const h = S.habits.find(x => x.id === hid); if (!h) return;
+  const sibs = routineIdsFor(hid); if (!sibs.length) return;
+  const on = habitDone(k, hid);
+  sibs.forEach(rid => setLogged(S.routineLog, k, rid, on));
+};
+
+/* عادة بسيطة: تأشير مباشر. عادة بمستويات أو كمية: يُفتح المحدِّد كالمعتاد،
+   والمزامنة تقع بعد اختيار المستوى عبر setHVal. */
+toggleHabit = function (id, k) {
+  const h = S.habits.find(x => x.id === id);
+  if (!S.linkOn || !h || !routineIdsFor(id).length || hMode(h) !== 'check') return __toggleHabit1(id, k);
+  toggle(S.habitLog, k, id);
+  rlClearVal(id, k);
+  syncRoutineFromHabit(id, k);
+  commit();
+};
+const __setHVal1 = setHVal;
+setHVal = function (id, k, v) {
+  __setHVal1(id, k, v);
+  if (S.linkOn && routineIdsFor(id).length) { syncRoutineFromHabit(id, k); commit(); }
+};
+
+/* القائمة المنسدلة تعرض كل العادات، فلا يظهر رابط قائم على أنه «بلا ربط» */
+linkCard = function () {
+  const items = routineItems(), count = items.filter(r => S.routeLink[r.id]).length;
+  const opts = rid => [`<option value="">${esc(t('rlNone'))}</option>`,
+    ...S.habits.map(h => `<option value="${h.id}"${S.routeLink[rid] === h.id ? ' selected' : ''}>${esc(h.emoji)} ${esc(h.name)}</option>`)].join('');
+  const rows = items.map(r => {
+    const hid = S.routeLink[r.id], h = hid && S.habits.find(x => x.id === hid), lv = h && hMode(h) !== 'check';
+    return `<div class="rl-row"><span class="rl-item">${esc(r.emoji || '•')} <b>${esc(r.task)}</b> <small class="num">${esc(r.time || '')}</small>${lv ? ` <span class="badge" style="color:var(--yellow)">${t('rlLv')}</span>` : ''}</span>
+      <span class="rl-arrow">${h ? '⇄' : '—'}</span>
+      <select class="rl-sel" onchange="setRouteLink('${r.id}', this.value)" aria-label="${esc(r.task)}">${opts(r.id)}</select></div>`;
+  }).join('');
+  const seg = `<div class="seg">${[[true, t('rlOn')], [false, t('rlOff')]].map(([v, l]) => `<button class="${S.linkOn === v ? 'on' : ''}" onclick="setLinkOn(${v})">${l}</button>`).join('')}</div>`;
+  return card(t('rlTitle'),
+    `<div class="rl-head"><p class="lm-note" style="margin:0;flex:1">${t('rlSub')}</p>${seg}</div>
+     <div class="stat2" style="margin-top:12px"><div><b class="num" style="color:${count ? 'var(--green)' : 'var(--faint)'}">${count}</b>${t('rlCount')}</div><div><b class="num">${items.length}</b>${t('rlItems')}</div></div>
+     <div class="rl-list">${rows}</div>
+     <p class="lm-note">${t('rlRule')}</p><p class="lm-note">${t('rlModeNote')}</p>`,
+    `<button class="link" onclick="restoreAutoLinks()">${t('rlAuto')}</button><button class="link" onclick="clearAllLinks()">${t('rlClear')}</button>`);
+};
+
 </script>
 </body>
 </html>
