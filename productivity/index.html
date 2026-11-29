@@ -2979,6 +2979,68 @@ function lk3Insights() {
 const __insights1 = insights;
 insights = function () { return [...__insights1(), ...lk3Insights()].slice(0, 3); };
 
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   توطين البيانات المبذورة — أسماء العادات وبنود الروتين تتبع لغة الواجهة
+   البنود التي كتبها المستخدم بنفسه لا تُمسّ.
+   ═══════════════════════════════════════════════════════════════════ */
+const SEED_CATS = ['habits', 'morning', 'evening'];
+const seedNameOf = (cat, row) => (cat === 'habits' ? row[1] : row[2]);
+const normSeed = s => String(s || '')
+  .toLowerCase()
+  .replace(/[‘’ʼ`´]/g, "'")
+  .normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[ً-ْـٰ]/g, '')
+  .replace(/[أإآٱ]/g, 'ا')
+  .replace(/ة/g, 'ه')
+  .replace(/ى/g, 'ي')
+  .replace(/[^\p{L}\p{N}]/gu, '');
+
+const SEED_MAP = (() => {
+  const m = { habits: {}, morning: {}, evening: {} };
+  SEED_CATS.forEach(cat => ['ar', 'fr', 'en'].forEach(L => {
+    ((SEED[L] || {})[cat] || []).forEach((row, i) => { const k = normSeed(seedNameOf(cat, row)); if (k) m[cat][k] = i; });
+  }));
+  return m;
+})();
+const seedLocal = (cat, i) => { const row = ((SEED[lang] || {})[cat] || [])[i]; return row ? seedNameOf(cat, row) : null; };
+
+/* يعيد عدد الأسماء التي تُرجمت */
+function relocalizeSeedData(s) {
+  if (!s || typeof s !== 'object') return 0;
+  let n = 0;
+  (Array.isArray(s.habits) ? s.habits : []).forEach(h => {
+    if (!h || typeof h.name !== 'string') return;
+    const i = SEED_MAP.habits[normSeed(h.name)];
+    if (i === undefined) return;
+    const v = seedLocal('habits', i);
+    if (v && v !== h.name) { h.name = v; n++; }
+  });
+  ['morning', 'evening'].forEach(part => {
+    const arr = ((s.routine || {})[part]);
+    (Array.isArray(arr) ? arr : []).forEach(r => {
+      if (!r || typeof r.task !== 'string') return;
+      const i = SEED_MAP[part][normSeed(r.task)];
+      if (i === undefined) return;
+      const v = seedLocal(part, i);
+      if (v && v !== r.task) { r.task = v; n++; }
+    });
+  });
+  return n;
+}
+
+const __normalize2 = normalize;
+normalize = function (s) { const r = __normalize2(s); relocalizeSeedData(r); return r; };
+
+/* تبديل اللغة: تُترجم البيانات قبل إعادة الرسم، فلا يظهر وميض */
+setLang = function (l) {
+  if (!LANGS[l]) return;
+  lang = l; ls.set('ps_lang', l); applyChrome();
+  if (user && typeof S === 'object' && S && relocalizeSeedData(S)) save();
+  user ? render() : renderAuth();
+};
+
 </script>
 </body>
 </html>
