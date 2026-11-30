@@ -578,6 +578,22 @@ tr.flash td, .chip.flash { animation: flash 1.8s ease-out; }
 .plan-add-btn { flex-shrink: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border2); background: var(--surface2); color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
 .plan-add-btn:hover { border-color: var(--accent); color: var(--accent); }
 </style>
+<style id="lifemap-mq-style">
+.mq-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.mq-stat { display: flex; flex-direction: column; gap: 2px; min-width: 62px; }
+.mq-stat span { font-size: 10.5px; color: var(--faint); font-weight: 600; }
+.mq-stat b { font-size: 15px; }
+.mq-btn { margin-inline-start: auto; }
+.mq-log { margin-top: 10px; }
+.mq-log summary { cursor: pointer; font-size: 12px; color: var(--muted); font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; }
+.mq-log summary::-webkit-details-marker { display: none; }
+.mq-log summary::before { content: '▸'; font-size: 10px; }
+.mq-log[open] summary::before { content: '▾'; }
+.mq-entry { background: var(--surface2); border-radius: var(--r2); padding: 8px 11px; margin-top: 7px; }
+.mq-entry-h { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.mq-entry-h b { color: var(--green); }
+.mq-entry-h span { color: var(--faint); margin-inline-start: auto; }
+</style>
 </head>
 <body>
 <div id="auth" class="auth hidden"></div>
@@ -3470,6 +3486,96 @@ function goWeek(off) { weekOffset = off; render(); window.scrollTo({ top: 0, beh
 
 const __weekly1 = PAGES.weekly;
 PAGES.weekly = function () { return __weekly1.call(PAGES) + pastWeeksCard(); };
+
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   تسجيل الكمية في التخطيط الشهري
+   كتاب من 200 صفحة كان يحتاج 200 ضغطة على +. الآن: سجّل «قرأت 20 صفحة»
+   دفعة واحدة، مع ملخّص لما قرأته، وترى المطلوب يوميًا وما تبقّى.
+   ═══════════════════════════════════════════════════════════════════ */
+const TX7 = {
+  mqLog: ['سجّل كمية', 'Noter une quantité', 'Log an amount'],
+  mqHow: ['كم أنجزت؟', 'Combien avez-vous fait ?', 'How much did you do?'],
+  mqNote: ['ملخّص ما أنجزته (اختياري)', 'Résumé de ce que vous avez fait (optionnel)', 'A summary of what you did (optional)'],
+  mqNotePh: ['أهم فكرة، أو ما تريد تذكّره', 'L\'idée principale, ou ce dont vous voulez vous souvenir', 'The main idea, or what you want to remember'],
+  mqLeft: ['المتبقي', 'Restant', 'Left'],
+  mqPerDay: ['المطلوب يوميًا', 'Par jour', 'Per day'],
+  mqToday: ['أنجزت اليوم', 'Fait aujourd\'hui', 'Done today'],
+  mqDays: ['يومًا', 'jours', 'days'],
+  mqDone: ['اكتمل', 'Terminé', 'Complete'],
+  mqJournal: ['سجلّ الإنجاز والملخّصات', 'Journal et résumés', 'Log and summaries'],
+  mqEmpty: ['لم تسجّل شيئًا بعد.', 'Rien d\'enregistré pour l\'instant.', 'Nothing logged yet.'],
+  mqShow: ['السجلّ', 'Journal', 'Log'],
+  mqDel: ['حذف هذا التسجيل', 'Supprimer cette entrée', 'Delete this entry'],
+};
+['ar', 'fr', 'en'].forEach((L, i) => { for (const k in TX7) T[L][k] = TX7[k][i]; });
+
+function mPace(it, k) {
+  const pr = itemProg(it, k);
+  if (pr.auto) return null;
+  const rem = Math.max(0, pr.T - pr.n), n = mDim(k), tk = today();
+  const cur = k === tk.slice(0, 7);
+  const daysLeft = cur ? Math.max(1, n - Number(tk.slice(8, 10)) + 1) : n;
+  const todayN = (it.log || []).filter(e => e.d === tk).reduce((a, e) => a + (Number(e.n) || 0), 0);
+  return { rem, daysLeft, perDay: rem ? Math.max(1, Math.ceil(rem / daysLeft)) : 0, unit: pr.unit, todayN, pct: pr.p };
+}
+
+function logMItem(id) {
+  const it = findMItem(id); if (!it) return;
+  const k = mKey(), pc = mPace(it, k); if (!pc) return;
+  openForm({
+    title: `${t('mqLog')} · ${it.title}`,
+    text: pc.rem ? `${t('mqLeft')}: ${pc.rem} ${pc.unit} · ${t('mqPerDay')}: ${pc.perDay} ${pc.unit} (${pc.daysLeft} ${t('mqDays')})` : t('mqDone'),
+    submit: t('add'),
+    fields: [
+      { name: 'n', label: `${t('mqHow')} (${pc.unit})`, type: 'number', value: String(pc.perDay || 1), required: true },
+      { name: 'note', label: t('mqNote'), type: 'textarea', rows: 3, ph: t('mqNotePh'), max: 600 }],
+    onSubmit: v => {
+      const n = Math.round(Number(String(v.n).replace(',', '.')) || 0);
+      if (!n) return;
+      const before = itemProg(it, k).p;
+      it.count = Math.max(0, (it.count || 0) + n);
+      (it.log || (it.log = [])).push({ id: uid(), d: today(), n, note: (v.note || '').trim() });
+      commit();
+      if (before < 100 && itemProg(it, k).p >= 100 && typeof confetti === 'function') confetti();
+    }
+  });
+}
+function delMLog(itemId, entryId) {
+  const it = findMItem(itemId); if (!it || !Array.isArray(it.log)) return;
+  const e = it.log.find(x => x.id === entryId); if (!e) return;
+  confirmDel(() => {
+    it.count = Math.max(0, (it.count || 0) - (Number(e.n) || 0));
+    it.log = it.log.filter(x => x.id !== entryId);
+    if (!it.log.length) delete it.log;
+  });
+}
+
+function mExtra(it, k) {
+  const pc = mPace(it, k);
+  if (!pc) return '';
+  const stat = (lab, val, color) => `<div class="mq-stat"><span>${lab}</span><b class="num" style="color:${color}">${val}</b></div>`;
+  const log = (it.log || []).slice().reverse();
+  const entries = log.length ? log.slice(0, 6).map(e => `<div class="mq-entry"><div class="mq-entry-h"><b class="num">+${e.n} ${esc(pc.unit)}</b><span class="num">${esc(e.d)}</span>
+      <button class="lm-x" onclick="delMLog('${it.id}','${e.id}')" aria-label="${t('mqDel')}">✕</button></div>${e.note ? `<p class="lm-txt" style="font-size:12.5px">${esc(e.note)}</p>` : ''}</div>`).join('')
+    : `<div class="empty" style="padding:10px">${t('mqEmpty')}</div>`;
+  return `<div class="mq-bar">
+      ${stat(t('mqLeft'), pc.rem ? `${pc.rem} ${esc(pc.unit)}` : '✓', pc.rem ? 'var(--text)' : 'var(--green)')}
+      ${stat(t('mqPerDay'), pc.rem ? `${pc.perDay} ${esc(pc.unit)}` : '—', 'var(--accent)')}
+      ${stat(t('mqToday'), pc.todayN || '—', pc.todayN ? 'var(--green)' : 'var(--faint)')}
+      <button class="btn btn-ghost mq-btn" onclick="logMItem('${it.id}')">${ic('plus')}${t('mqLog')}</button>
+    </div>
+    <details class="mq-log"${log.length ? '' : ''}><summary>${t('mqShow')} <span class="badge num">${log.length}</span></summary>${entries}</details>`;
+}
+
+const __mItemCard0 = mItemCard;
+mItemCard = function (it, k) {
+  const html = __mItemCard0(it, k), extra = mExtra(it, k);
+  if (!extra) return html;
+  const i = html.lastIndexOf('</section>');
+  return i < 0 ? html + extra : html.slice(0, i) + extra + html.slice(i);
+};
 
 </script>
 </body>
