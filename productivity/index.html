@@ -572,6 +572,12 @@ tr.flash td, .chip.flash { animation: flash 1.8s ease-out; }
 .rl-sel:focus { outline: none; border-color: var(--accent); }
 @media (max-width: 620px) { .rl-row { grid-template-columns: 1fr; gap: 6px; } .rl-arrow { display: none; } }
 </style>
+<style id="lifemap-planadd-style">
+.plan-add { display: flex; gap: 6px; align-items: center; }
+.plan-add input { flex: 1; min-width: 0; }
+.plan-add-btn { flex-shrink: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border2); background: var(--surface2); color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.plan-add-btn:hover { border-color: var(--accent); color: var(--accent); }
+</style>
 </head>
 <body>
 <div id="auth" class="auth hidden"></div>
@@ -3399,6 +3405,28 @@ loadState = async function () { await __loadState0(); BASE = snap(S); };
 const flushSave = () => { if (user && S) { try { pushState(); } catch (e) {} } };
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 addEventListener('pagehide', flushSave);
+
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   خانة «إضافة مهمة» في جدول الأسبوع
+   كانت لا تستجيب إلا لمفتاح Enter: من كتب ثم ضغط في مكان آخر ضاع ما كتبه.
+   الآن تُضاف بالضغط على +، أو عند الخروج من الحقل، أو بـ Enter.
+   ═══════════════════════════════════════════════════════════════════ */
+function addPlanFrom(el, dk) {
+  if (!el) return;
+  const v = (el.value || '').trim();
+  el.value = '';                       // نفرّغ أولًا فلا تُضاف مرتين إن تلاه حدث آخر
+  if (v) addDayTask(dk, v);
+}
+
+const __weekly0 = PAGES.weekly;
+PAGES.weekly = function () {
+  return __weekly0.call(PAGES).replace(
+    /(<input type="text" placeholder="([^"]*)"[^>]*?)onkeydown="if\(event\.key==='Enter'\)\{addDayTask\('([^']+)',this\.value\)\}"\s*>/g,
+    (m, pre, ph, dk) => `<div class="plan-add">${pre}onkeydown="if(event.key==='Enter'){event.preventDefault();addPlanFrom(this,'${dk}')}" onchange="addPlanFrom(this,'${dk}')" onblur="addPlanFrom(this,'${dk}')"><button class="plan-add-btn" onclick="addPlanFrom(this.previousElementSibling,'${dk}')" aria-label="${ph}" title="${ph}">+</button></div>`
+  );
+};
 
 </script>
 </body>
