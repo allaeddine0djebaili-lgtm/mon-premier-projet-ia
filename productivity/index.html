@@ -855,7 +855,7 @@ function habitRate(h, ds) {
   if (hMode(h) === 'weekly') { const N = Math.max(1, Number(h.perWeek) || 1), c = ds.filter(k => habitDone(k, h.id)).length; return Math.min(100, Math.round(c / (N * ds.length / 7) * 100)); }
   return Math.round(ds.reduce((a, k) => a + habitScore(k, h), 0) / ds.length * 100);
 }
-const habitPct = k => { let sum = 0, n = 0; S.habits.forEach(h => { const sc = habitScore(k, h); if (hMode(h) === 'weekly' && !sc) return; n++; sum += sc; }); return n ? Math.round(sum / n * 100) : 0; };
+const habitPct = k => { let sum = 0, n = 0; S.habits.forEach(h => { if ((h.since || S.start) > k) return; const sc = habitScore(k, h); if (hMode(h) === 'weekly' && !sc) return; n++; sum += sc; }); return n ? Math.round(sum / n * 100) : 0; };
 const hCellStyle = (sc, C) => sc >= 1 ? `background:${C};border-color:${C};` : sc > 0 ? `background:color-mix(in srgb, ${C} 38%, transparent);border-color:${C};` : '';
 const hMark = sc => sc >= 1 ? '✓' : sc > 0 ? '½' : '';
 function hTip(k, h) { const m = hMode(h), v = hVal(k, h.id); if (!habitDone(k, h.id)) return ''; if (m === 'levels') { const lv = (h.levels || [])[v]; return lv ? lv.l : ''; } if (m === 'amount' && v !== undefined) return `${v} ${h.unit || ''}`.trim(); return ''; }
@@ -3260,6 +3260,74 @@ linkCard = function () {
      <p class="lm-note">${t('rlRule')}</p><p class="lm-note">${t('rlModeNote')}</p>`,
     `<button class="link" onclick="restoreAutoLinks()">${t('rlAuto')}</button><button class="link" onclick="clearAllLinks()">${t('rlClear')}</button>`);
 };
+
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   نافذة القياس — كل عادة تُقاس من يوم إنشائها، والأسبوعية بالأسابيع
+   ═══════════════════════════════════════════════════════════════════ */
+const TX5 = {
+  hsTitle: ['كيف تُحسب النسب', 'Comment les taux sont calculés', 'How the rates are worked out'],
+  hsLine: ['كل عادة تُقاس من يوم إنشائها، لا من يوم بدء الموقع. والعادة الأسبوعية تُقاس بعدد أسابيعها لا بعدد أيامها.', 'Chaque habitude est mesurée depuis sa création, pas depuis le début de l\'application. Et une habitude hebdomadaire se mesure en semaines, pas en jours.', 'Each habit is measured from the day it was created, not from the day you started the app. And a weekly habit is measured in weeks, not days.'],
+  hsSince: ['منذ', 'depuis le', 'since'],
+  hsDays: ['يومًا محسوبًا', 'jours comptés', 'days counted'],
+  hsWeeks: ['أسابيع محسوبة', 'semaines comptées', 'weeks counted'],
+  hsNew: ['عادات بدأت بعد بداية الموقع', 'Habitudes créées après le début', 'Habits created after you started'],
+  hsNone: ['كل عاداتك بدأت مع الموقع، فنافذة القياس واحدة.', 'Toutes vos habitudes datent du début : une seule fenêtre de mesure.', 'All your habits date from the start, so the window is the same for all.'],
+  hsReset: ['ابدأ العدّ من اليوم', 'Recommencer le calcul aujourd\'hui', 'Start counting from today'],
+  hsResetQ: ['تُحسب نسبة هذه العادة من اليوم فصاعدًا. سجلّها السابق يبقى محفوظًا.', 'Le taux repartira d\'aujourd\'hui. L\'historique reste enregistré.', 'The rate will restart from today. The history stays saved.'],
+};
+['ar', 'fr', 'en'].forEach((L, i) => { for (const k in TX5) T[L][k] = TX5[k][i]; });
+
+const hSince = h => (h && h.since) || S.start;
+const hFirstLog = (s, id) => { const ks = Object.keys(s.habitLog || {}).filter(k => (s.habitLog[k] || []).includes(id)).sort(); return ks[0] || null; };
+
+function lm5Normalize(s) {
+  (s.habits || []).forEach(h => { if (!h.since) h.since = hFirstLog(s, h.id) || s.start || today(); });
+  return s;
+}
+const __normalize4 = normalize;
+normalize = function (x) { return lm5Normalize(__normalize4(x)); };
+
+/* عادة أُنشئت في هذه الجلسة لا سجلّ لها بعد: تاريخها اليوم */
+const __save0 = save;
+save = function (...a) { if (S && Array.isArray(S.habits)) S.habits.forEach(h => { if (!h.since) h.since = today(); }); return __save0(...a); };
+
+/* النافذة تبدأ من تاريخ العادة، والأسبوعية تُقاس بالأسابيع */
+habitRate = function (h, ds) {
+  if (!h || !ds || !ds.length) return 0;
+  const since = hSince(h), win = ds.filter(k => k >= since);
+  if (!win.length) return 0;
+  if (hMode(h) === 'weekly') {
+    const N = Math.max(1, Number(h.perWeek) || 1), weeks = Math.max(1, Math.round(win.length / 7));
+    const c = win.filter(k => habitDone(k, h.id)).length;
+    return Math.min(100, Math.round(c / (N * weeks) * 100));
+  }
+  return Math.round(win.reduce((a, k) => a + habitScore(k, h), 0) / win.length * 100);
+};
+
+function resetHabitSince(id) {
+  const h = S.habits.find(x => x.id === id); if (!h) return;
+  openForm({
+    title: `${t('hsReset')} · ${h.name}`, text: t('hsResetQ'), submit: t('hsReset'), fields: [],
+    onSubmit: () => { h.since = today(); commit(); }
+  });
+}
+
+function windowCard() {
+  const young = S.habits.filter(h => hSince(h) > S.start);
+  const body = young.length ? young.map(h => {
+    const win = lastDays(30).filter(k => k >= hSince(h)), wk = Math.max(1, Math.round(win.length / 7));
+    const unit = hMode(h) === 'weekly' ? `${wk} ${t('hsWeeks')}` : `${win.length} ${t('hsDays')}`;
+    return `<div class="row"><div class="row-main"><div class="row-title">${esc(h.emoji)} ${esc(h.name)}
+      <span class="badge">${t('hsSince')} ${fmt(pdate(hSince(h)), { day: 'numeric', month: 'short' })}</span>
+      <span class="badge num">${unit}</span><span class="badge" style="color:var(--green)">${rate(h.id)}%</span></div></div>
+      <button class="link" onclick="resetHabitSince('${h.id}')">${t('hsReset')}</button></div>`;
+  }).join('') : `<div class="empty">${t('hsNone')}</div>`;
+  return card(t('hsTitle'), `<p class="lm-note" style="margin:0 0 12px">${t('hsLine')}</p><div class="lm-sep"><small>${t('hsNew')}</small></div>${body}`);
+}
+const __habits1 = PAGES.habits;
+PAGES.habits = function () { return __habits1.call(PAGES) + windowCard(); };
 
 </script>
 </body>
