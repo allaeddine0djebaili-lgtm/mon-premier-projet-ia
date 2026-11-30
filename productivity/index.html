@@ -594,6 +594,11 @@ tr.flash td, .chip.flash { animation: flash 1.8s ease-out; }
 .mq-entry-h b { color: var(--green); }
 .mq-entry-h span { color: var(--faint); margin-inline-start: auto; }
 </style>
+<style id="lifemap-book-style">
+.mq-ask { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.mq-ask label { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.mq-ask select { flex: 1; min-width: 150px; }
+</style>
 </head>
 <body>
 <div id="auth" class="auth hidden"></div>
@@ -3575,6 +3580,123 @@ mItemCard = function (it, k) {
   if (!extra) return html;
   const i = html.lastIndexOf('</section>');
   return i < 0 ? html + extra : html.slice(0, i) + extra + html.slice(i);
+};
+
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   من الروتين إلى الكتاب مباشرة
+   تؤشّر «قراءة الكتب» في روتينك، فيسألك: أي صفحة وصلت؟ وما ملخّصك؟
+   ثم يخصم الصفحات من كتاب الشهر ويخبرك بما بقي.
+   ═══════════════════════════════════════════════════════════════════ */
+const TX8 = {
+  bkAsk: ['اسألني عند تأشير عادة', 'Me demander en cochant', 'Ask me when I tick'],
+  bkAskNone: ['لا تسألني', 'Ne pas demander', 'Do not ask'],
+  bkAskHint: ['اختر العادة التي إذا أشّرتها سألتك عن صفحتك وملخّصك', 'Choisissez l\'habitude qui déclenchera la question', 'Pick the habit whose tick triggers the question'],
+  bkTitle: ['أين وصلت؟', 'Où en êtes-vous ?', 'Where did you get to?'],
+  bkPage: ['أي صفحة وصلت إليها؟', 'À quelle page êtes-vous ?', 'What page are you on?'],
+  bkSummary: ['ملخّص ما قرأته', 'Résumé de votre lecture', 'A summary of what you read'],
+  bkSummaryPh: ['أهم فكرة، أو ما تريد تذكّره', 'L\'idée principale, ou ce dont vous voulez vous souvenir', 'The main idea, or what you want to remember'],
+  bkWas: ['كنت عند صفحة', 'Vous étiez page', 'You were on page'],
+  bkOf: ['من', 'sur', 'of'],
+  bkLeft: ['بقي لك', 'Il vous reste', 'You have left'],
+  bkAfter: ['بعد هذه الجلسة يبقى', 'Après cette séance il restera', 'After this session there will be'],
+  bkRead: ['قرأت الآن', 'Lu maintenant', 'Read just now'],
+  bkBack: ['الصفحة أقل مما كنت عنده — لن يُخصم شيء', 'La page est inférieure à la précédente — rien ne sera retiré', 'That page is before where you were — nothing will be deducted'],
+  bkToday: ['قراءتك اليوم', 'Votre lecture du jour', 'Your reading today'],
+  bkTodaySub: ['من خطة الشهر — سجّل تقدّمك دون مغادرة الصفحة', 'Depuis le plan du mois — notez votre avancée sans quitter la page', 'From the monthly plan — log your progress without leaving the page'],
+  bkNoneToday: ['لا كتاب مربوط بروتينك. افتح خطة الشهر واختر العادة التي تسألك.', 'Aucun livre lié à votre routine. Ouvrez le plan du mois et choisissez l\'habitude.', 'No book linked to your routine. Open the monthly plan and pick the habit.'],
+  bkPageNow: ['صفحتك الآن', 'Page actuelle', 'Current page'],
+  bkOpenMonth: ['خطة الشهر', 'Plan du mois', 'Monthly plan'],
+};
+['ar', 'fr', 'en'].forEach((L, i) => { for (const k in TX8) T[L][k] = TX8[k][i]; });
+
+const mItemsOfMonth = k => ((S.months[k] || {}).items) || [];
+const askItemsFor = (habitId, k = mKey()) => mItemsOfMonth(k).filter(x => x.askHabitId === habitId && !itemProg(x, k).auto);
+function setAskHabit(id, hid) { const it = findMItem(id); if (!it) return; if (hid) it.askHabitId = hid; else delete it.askHabitId; commit(); }
+
+function askPage(id) {
+  const it = findMItem(id); if (!it) return;
+  const k = mKey(), pr = itemProg(it, k), pc = mPace(it, k);
+  const was = Number(it.lastPage) || 0;
+  const suggest = Math.min(pr.T, was + ((pc && pc.perDay) || 10));
+  openForm({
+    title: `${t('bkTitle')} · ${it.title}`,
+    text: `${t('bkWas')} ${was} ${t('bkOf')} ${pr.T} · ${t('bkLeft')} ${Math.max(0, pr.T - pr.n)} ${pr.unit}`,
+    submit: t('save'),
+    fields: [
+      { name: 'page', label: t('bkPage'), type: 'number', value: String(suggest), required: true },
+      { name: 'note', label: t('bkSummary'), type: 'textarea', rows: 3, ph: t('bkSummaryPh'), max: 600 }],
+    onSubmit: v => {
+      const page = Math.max(0, Math.round(Number(String(v.page).replace(',', '.')) || 0));
+      const read = Math.max(0, page - was);
+      const note = (v.note || '').trim();
+      if (!read && !note) return;
+      const before = itemProg(it, k).p;
+      if (read) it.count = Math.min(Math.max(1, it.target || 1), (it.count || 0) + read);
+      if (page) it.lastPage = page;
+      (it.log || (it.log = [])).push({ id: uid(), d: today(), n: read, note, page: page || undefined });
+      commit();
+      if (before < 100 && itemProg(it, k).p >= 100 && typeof confetti === 'function') confetti();
+    }
+  });
+}
+
+/* يُسأل مرة واحدة عند تأشير العادة اليوم */
+function bookPrompt(habitId) {
+  if (!habitId) return false;
+  const k = mKey(), list = askItemsFor(habitId, k).filter(x => itemProg(x, k).p < 100);
+  if (!list.length) return false;
+  askPage(list[0].id);
+  return true;
+}
+
+const __toggleHabit2 = toggleHabit;
+toggleHabit = function (id, k) {
+  const was = habitDone(k, id);
+  __toggleHabit2(id, k);
+  if (!was && habitDone(k, id) && k === today()) bookPrompt(id);
+};
+const __toggleRoutine2 = toggleRoutine;
+toggleRoutine = function (id) {
+  const k = selDay || today(), hid = S.routeLink[id];
+  const was = hid ? habitDone(k, hid) : false;
+  __toggleRoutine2(id);
+  if (hid && !was && habitDone(k, hid) && k === today()) bookPrompt(hid);
+};
+
+/* بطاقة «قراءتك اليوم» أسفل الروتين */
+function readingTodayCard() {
+  const k = mKey();
+  const linked = mItemsOfMonth(k).filter(x => x.askHabitId && !itemProg(x, k).auto);
+  if (!linked.length) return card(t('bkToday'), `<div class="empty">${t('bkNoneToday')}</div>`, `<button class="link" onclick="go('monthly')">${t('bkOpenMonth')}</button>`);
+  const body = linked.map(it => {
+    const pr = itemProg(it, k), c = MCAT[it.cat] || MCAT.other, h = S.habits.find(x => x.id === it.askHabitId);
+    const todayN = (it.log || []).filter(e => e.d === today()).reduce((a, e) => a + (Number(e.n) || 0), 0);
+    return `<div class="lm-item"><div class="lm-item-h"><b>${c.e} ${esc(it.title)}</b>
+        <span>${h ? `<span class="badge" style="color:var(--green)">🔁 ${esc(h.name)}</span>` : ''}
+        <button class="btn btn-ghost" onclick="askPage('${it.id}')">${t('bkTitle')}</button></span></div>
+      <div class="mq-bar" style="border:0;padding-top:8px;margin-top:4px">
+        <div class="mq-stat"><span>${t('bkPageNow')}</span><b class="num">${Number(it.lastPage) || 0}</b></div>
+        <div class="mq-stat"><span>${t('bkLeft')}</span><b class="num" style="color:${pr.n >= pr.T ? 'var(--green)' : 'var(--accent)'}">${Math.max(0, pr.T - pr.n)} ${esc(pr.unit)}</b></div>
+        <div class="mq-stat"><span>${t('mqToday')}</span><b class="num" style="color:${todayN ? 'var(--green)' : 'var(--faint)'}">${todayN || '—'}</b></div>
+      </div>${lmBar(pr.p, c.c)}</div>`;
+  }).join('');
+  return card(t('bkToday'), `<p class="lm-note" style="margin:0 0 12px">${t('bkTodaySub')}</p>` + body, `<button class="link" onclick="go('monthly')">${t('bkOpenMonth')}</button>`);
+}
+const __daily2 = PAGES.daily;
+PAGES.daily = function () { return __daily2.call(PAGES) + readingTodayCard(); };
+
+/* اختيار العادة السائلة من بطاقة عنصر الشهر */
+const __mExtra0 = mExtra;
+mExtra = function (it, k) {
+  const base = __mExtra0(it, k);
+  if (!base) return base;
+  const opts = [`<option value="">${esc(t('bkAskNone'))}</option>`,
+    ...S.habits.map(h => `<option value="${h.id}"${it.askHabitId === h.id ? ' selected' : ''}>${esc(h.emoji)} ${esc(h.name)}</option>`)].join('');
+  return base + `<div class="mq-ask"><label for="ask_${it.id}">${t('bkAsk')}</label>
+    <select id="ask_${it.id}" class="rl-sel" onchange="setAskHabit('${it.id}', this.value)">${opts}</select></div>
+    <p class="lm-note" style="margin-top:8px">${t('bkAskHint')}</p>`;
 };
 
 </script>
