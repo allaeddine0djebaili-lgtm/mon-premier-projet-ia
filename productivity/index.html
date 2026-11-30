@@ -3428,6 +3428,49 @@ PAGES.weekly = function () {
   );
 };
 
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   مراجعات الأسابيع السابقة — تُقرأ كلها في مكان واحد
+   ═══════════════════════════════════════════════════════════════════ */
+const TX6 = {
+  pwTitle: ['مراجعات الأسابيع السابقة', 'Bilans des semaines passées', 'Past weekly reviews'],
+  pwSub: ['ما نجح وما يحتاج تحسينًا، أسبوعًا بعد أسبوع', 'Ce qui a marché et ce qui doit changer, semaine après semaine', 'What worked and what needs work, week after week'],
+  pwOpen: ['افتح هذا الأسبوع', 'Ouvrir cette semaine', 'Open this week'],
+  pwNone: ['لم تكتب مراجعة في أي أسبوع سابق بعد. اكتب في «ما الذي نجح» و«ما يحتاج تحسينًا» وستظهر هنا.', 'Aucun bilan pour l\'instant. Remplissez « Ce qui a marché » et « À améliorer » et ils apparaîtront ici.', 'No reviews yet. Fill in "What worked" and "To improve" and they will show up here.'],
+  pwThis: ['هذا الأسبوع', 'Cette semaine', 'This week'],
+  pwScore: ['التقييم', 'Note', 'Score'],
+  pwEmptyField: ['—', '—', '—'],
+};
+['ar', 'fr', 'en'].forEach((L, i) => { for (const k in TX6) T[L][k] = TX6[k][i]; });
+
+const wkHasContent = w => !!w && (!!w.goals || !!w.good || !!w.improve || !!w.score || (w.p || []).some(x => x));
+
+function pastWeeksCard() {
+  const rows = [];
+  for (let off = 0; off >= -16 && rows.length < 10; off--) {
+    const k = weekKeyOf(off), w = S.weeks[k];
+    if (!wkHasContent(w)) continue;
+    const ws = pdate(k), we = addDays(ws, 6);
+    const range = `${fmt(ws, { day: 'numeric', month: 'short' })} — ${fmt(we, { day: 'numeric', month: 'short' })}`;
+    const prio = (w.p || []).filter(Boolean);
+    rows.push(`<div class="lm-item ${off === weekOffset ? 'flip' : ''}"><div class="lm-item-h">
+        <b>${range}${off === 0 ? ` <span class="badge" style="color:var(--accent)">${t('pwThis')}</span>` : ''}</b>
+        <span>${w.score ? `<span class="badge num" style="color:var(--yellow)">★ ${w.score}/10</span>` : ''}
+        <button class="link" onclick="goWeek(${off})">${t('pwOpen')}</button></span></div>
+      ${prio.length ? `<div class="chips" style="margin-top:8px">${prio.map((p, i) => `<span class="chip"><b class="num" style="color:${PALETTE[i]}">${i + 1}</b> ${esc(p)}</span>`).join('')}</div>` : ''}
+      <div class="lm-two">
+        <div><small style="color:var(--green)">${t('worked')}</small>${w.good ? `<p class="lm-txt">${esc(w.good.trim())}</p>` : `<p class="lm-ph">${t('pwEmptyField')}</p>`}</div>
+        <div><small style="color:var(--yellow)">${t('improve')}</small>${w.improve ? `<p class="lm-txt">${esc(w.improve.trim())}</p>` : `<p class="lm-ph">${t('pwEmptyField')}</p>`}</div>
+      </div></div>`);
+  }
+  return card(t('pwTitle'), `<p class="lm-note" style="margin:0 0 12px">${t('pwSub')}</p>` + (rows.length ? rows.join('') : `<div class="empty">${t('pwNone')}</div>`));
+}
+function goWeek(off) { weekOffset = off; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+const __weekly1 = PAGES.weekly;
+PAGES.weekly = function () { return __weekly1.call(PAGES) + pastWeeksCard(); };
+
 </script>
 </body>
 </html>
