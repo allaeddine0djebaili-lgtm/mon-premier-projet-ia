@@ -3329,6 +3329,77 @@ function windowCard() {
 const __habits1 = PAGES.habits;
 PAGES.habits = function () { return __habits1.call(PAGES) + windowCard(); };
 
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   دمج التغييرات بدل الكتابة فوقها
+   كان كل تبويب يرفع نسخته كاملة، فآخر من يكتب يمحو عمل الآخر. الآن
+   يُقرأ ما على الخادم قبل الرفع، ويُدمج: ما لم تغيّره أنت يأتي منهم،
+   وما غيّرته يبقى لك.
+   ═══════════════════════════════════════════════════════════════════ */
+let BASE = null;                                   // لقطة الحالة وقت آخر تزامن ناجح
+const snap = o => { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } };
+const sameJ = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+const plainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/* دمج ثلاثي: الأساس (آخر تزامن) · لنا · لهم */
+function merge3(base, mine, theirs) {
+  const out = {}, keys = new Set([...Object.keys(mine || {}), ...Object.keys(theirs || {})]);
+  for (const k of keys) {
+    if (k === 'ts') continue;
+    const b = base ? base[k] : undefined, m = mine ? mine[k] : undefined, th = theirs ? theirs[k] : undefined;
+    if (th === undefined) { out[k] = m; continue; }
+    if (m === undefined) { out[k] = th; continue; }
+    const weChanged = !sameJ(m, b), theyChanged = !sameJ(th, b);
+    if (!weChanged) { out[k] = th; continue; }     // لم نلمسه: خذ ما عندهم
+    if (!theyChanged) { out[k] = m; continue; }    // لم يلمسوه: احتفظ بما عندنا
+    if (plainObj(m) && plainObj(th)) {             // غيّرناه معًا: ادمج مفتاحًا مفتاحًا
+      const sub = {}, sk = new Set([...Object.keys(m), ...Object.keys(th)]);
+      for (const s of sk) {
+        const bs = plainObj(b) ? b[s] : undefined, ms = m[s], ts2 = th[s];
+        if (ts2 === undefined) { sub[s] = ms; continue; }
+        if (ms === undefined) { sub[s] = sameJ(bs, undefined) ? ts2 : undefined; if (sub[s] === undefined) delete sub[s]; continue; }
+        sub[s] = sameJ(ms, bs) ? ts2 : ms;         // ما لم نغيّره نأخذه منهم
+      }
+      out[k] = sub;
+    } else out[k] = m;                             // مصفوفة أو قيمة مفردة: لنا
+  }
+  return out;
+}
+
+const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+
+pushState = async function () {
+  if (!user) return;
+  try {
+    let theirs = null;
+    try { const { data } = await sb.from('app_state').select('value').eq('key', 'state').maybeSingle(); theirs = data ? data.value : null; } catch (e) { theirs = null; }
+    let merged = false;
+    if (theirs && BASE && (theirs.ts || 0) !== (BASE.ts || 0)) {
+      const res = merge3(BASE, S, theirs);
+      if (!sameJ(res, { ...S, ts: undefined })) merged = true;
+      for (const k of Object.keys(S)) if (k !== 'ts' && !(k in res)) delete S[k];
+      Object.assign(S, res);
+      normalize(S);
+    }
+    S.ts = Date.now();
+    const { error } = await sb.from('app_state').upsert({ user_id: user.id, key: 'state', value: S, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    BASE = snap(S);
+    try { ls.set(cacheKey(), JSON.stringify(S)); } catch (e) {}
+    setSync('saved');
+    if (merged && !editing()) render();             // لا نعيد الرسم والمستخدم يكتب
+  } catch (e) { setSync('error'); }
+};
+
+const __loadState0 = loadState;
+loadState = async function () { await __loadState0(); BASE = snap(S); };
+
+/* لا تترك تعديلًا عالقًا عند مغادرة الصفحة أو إخفائها */
+const flushSave = () => { if (user && S) { try { pushState(); } catch (e) {} } };
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+addEventListener('pagehide', flushSave);
+
 </script>
 </body>
 </html>
