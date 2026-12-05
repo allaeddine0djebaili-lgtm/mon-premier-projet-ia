@@ -3732,6 +3732,98 @@ mExtra = function (it, k) {
 
 </script>
 
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   العمل بدون إنترنت + المزامنة التلقائية عند عودة الاتصال
+   1) نحفظ «الأساس» (آخر نسخة متزامنة مع الخادم) على الجهاز، فلا تضيع
+      تعديلاتك التي قمت بها بدون إنترنت حتى لو أغلقت التطبيق.
+   2) علامة «تعديلات لم تُرفع بعد» ⇒ تُرفع تلقائياً عند عودة الاتصال.
+   3) إن انتهت صلاحية الجلسة وأنت بدون إنترنت، يفتح التطبيق ببياناتك
+      المحلية بدل شاشة الدخول، ثم يجدّد الجلسة عند عودة الاتصال.
+   ═══════════════════════════════════════════════════════════════════ */
+const baseKey = () => 'ps_base_' + user.id, dirtyKey = () => 'ps_dirty_' + user.id;
+const LAST_USER = 'ps_last_user';
+function storeBase() { try { ls.set(baseKey(), JSON.stringify(BASE)); } catch (e) {} }
+function readBase() { try { return JSON.parse(ls.get(baseKey())); } catch (e) { return null; } }
+const isDirty = () => !!(user && ls.get(dirtyKey()));
+
+/* كل حفظ محلي يعلّم أن هناك ما يجب رفعه */
+const __saveOff = save;
+let saveSeq = 0;
+save = function () { saveSeq++; __saveOff(); if (user) ls.set(dirtyKey(), '1'); if (!navigator.onLine) { clearTimeout(saveTimer); setSync('error'); } };
+
+/* بعد كل رفع ناجح: نحفظ الأساس ونزيل العلامة */
+const __pushOff = pushState;
+let pushing = null;
+pushState = function () {
+  if (!user) return Promise.resolve();
+  if (!navigator.onLine) { setSync('error'); return Promise.resolve(); }
+  if (pushing) return pushing;
+  pushing = (async () => {
+    const seq = saveSeq;
+    await __pushOff();
+    if (syncState === 'saved' && seq === saveSeq) { storeBase(); try { localStorage.removeItem(dirtyKey()); } catch (e) {} }
+  })().finally(() => { pushing = null; });
+  return pushing;
+};
+
+/* التحميل: نستعمل الأساس المحفوظ إن كانت لديك تعديلات محلية لم تُرفع */
+loadState = async function () {
+  let local = null; try { local = JSON.parse(ls.get(cacheKey())); } catch (e) {}
+  let remote = null, failed = false;
+  if (navigator.onLine) {
+    try { const { data, error } = await sb.from('app_state').select('value').eq('key', 'state').maybeSingle(); if (error) throw error; remote = data ? data.value : null; } catch (e) { failed = true; }
+  } else failed = true;
+  const dirty = isDirty(), stored = readBase();
+  if (failed) {                                    // بدون إنترنت: نعمل على النسخة المحلية
+    S = normalize(local);
+    BASE = stored || (dirty ? null : snap(S));
+    setSync(dirty ? 'error' : 'saved');
+    if (!navigator.onLine) setSync('error');
+    return;
+  }
+  if (local && dirty) {                            // تعديلات محلية لم تُرفع: ادمجها مع الخادم
+    S = normalize(local);
+    BASE = stored || snap(remote);
+    pushState();
+  } else {
+    const pick = remote && local ? ((remote.ts || 0) >= (local.ts || 0) ? remote : local) : (remote || local);
+    S = normalize(pick);
+    BASE = snap(remote || S); storeBase();
+    if (pick !== remote) save();
+  }
+};
+
+/* الجلسة بدون إنترنت */
+const __onSessionOff = onSession;
+onSession = async function (session, event) {
+  if (session) { ls.set(LAST_USER, JSON.stringify({ id: session.user.id, email: session.user.email })); return __onSessionOff(session, event); }
+  if (event === 'SIGNED_OUT') { try { localStorage.removeItem(LAST_USER); } catch (e) {} return __onSessionOff(session, event); }
+  let last = null; try { last = JSON.parse(ls.get(LAST_USER)); } catch (e) {}
+  if (last && last.id && ls.get('ps_state_' + last.id) && !navigator.onLine) {
+    if (user && user.id === last.id) return;
+    user = { id: last.id, email: last.email || '' };
+    $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+    await loadState(); render(); setSync('error');
+    return;
+  }
+  return __onSessionOff(session, event);
+};
+
+/* إعادة المحاولة تلقائياً */
+function trySync() {
+  if (!user || !S || !navigator.onLine) return;
+  if (isDirty() || syncState === 'error') pushState();
+}
+addEventListener('online', async () => {
+  try { const { data } = await sb.auth.getSession(); if (!data.session && user) { await sb.auth.refreshSession(); } } catch (e) {}
+  setTimeout(trySync, 800);
+});
+addEventListener('offline', () => { if (user) setSync('error'); });
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trySync(); });
+setInterval(trySync, 30000);
+</script>
 <script>
 /* ───────── PWA: التثبيت على الهاتف + العمل بدون إنترنت ───────── */
 (function () {
