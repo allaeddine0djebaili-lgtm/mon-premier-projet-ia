@@ -2,8 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Intajiyati</title>
+<!-- PWA: تطبيق الهاتف -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0f17">
+<meta name="description" content="إنتاجيتي — نظّم مهامك وعاداتك ووقتك في مكان واحد.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="إنتاجيتي">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -493,6 +505,25 @@ tr.flash td, .chip.flash { animation: flash 1.8s ease-out; }
 @media (max-width: 900px) { .steps { grid-template-columns: repeat(2, 1fr); } .wrap-slide { padding: 70px 26px 90px; } .wrap-nav { top: auto; bottom: 20px; transform: none; } .qgrid { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 
+
+/* ───────── PWA / وضع التطبيق ───────── */
+html, body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+body { padding-top: env(safe-area-inset-top); }
+.sidebar { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.menu-toggle { bottom: calc(18px + env(safe-area-inset-bottom)); }
+@media (max-width: 900px) { .main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); } }
+@media (display-mode: standalone) { body { -webkit-user-select: none; user-select: none; } input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; } }
+.pwa-bar { position: fixed; z-index: 9999; inset-inline: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 460px; margin-inline: auto;
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border2); border-radius: 16px; box-shadow: var(--shadow); animation: pwaUp .35s ease-out; }
+.pwa-bar img { width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0; }
+.pwa-bar .pwa-txt { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; }
+.pwa-bar .pwa-txt b { display: block; font-size: 14px; }
+.pwa-bar .pwa-txt small { color: var(--muted); }
+.pwa-bar button { border: none; cursor: pointer; border-radius: 10px; font-weight: 700; }
+.pwa-bar .pwa-go { background: var(--accent); color: #fff; padding: 9px 14px; white-space: nowrap; }
+.pwa-bar .pwa-x { background: transparent; color: var(--muted); font-size: 20px; line-height: 1; padding: 4px 6px; }
+@keyframes pwaUp { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 </style>
 <style id="lifemap-style">
 /* ───────── Life Map add-on ───────── */
@@ -924,7 +955,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 
 /* ───────── Auth ───────── */
 let authMode = 'signin', authMsg = null;
-function applyChrome() { document.documentElement.lang = lang; document.documentElement.dir = LANGS[lang].dir; document.documentElement.dataset.theme = theme; document.title = t('app') + ' — ' + t('tagline'); }
+function applyChrome() { document.documentElement.lang = lang; document.documentElement.dir = LANGS[lang].dir; document.documentElement.dataset.theme = theme; { const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = theme === 'light' ? '#f4f6fb' : '#0b0f17'; } document.title = t('app') + ' — ' + t('tagline'); }
 const langSeg = fn => `<div class="seg" role="group" aria-label="${t('language')}">${Object.keys(LANGS).map(l => `<button type="button" class="${l === lang ? 'on' : ''}" onclick="${fn}('${l}')">${l.toUpperCase()}</button>`).join('')}</div>`;
 function setLang(l) { lang = l; ls.set('ps_lang', l); applyChrome(); user ? render() : renderAuth(); }
 function setTheme(th) { theme = th; ls.set('ps_theme', th); applyChrome(); render(); }
@@ -3699,6 +3730,133 @@ mExtra = function (it, k) {
     <p class="lm-note" style="margin-top:8px">${t('bkAskHint')}</p>`;
 };
 
+</script>
+
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   العمل بدون إنترنت + المزامنة التلقائية عند عودة الاتصال
+   1) نحفظ «الأساس» (آخر نسخة متزامنة مع الخادم) على الجهاز، فلا تضيع
+      تعديلاتك التي قمت بها بدون إنترنت حتى لو أغلقت التطبيق.
+   2) علامة «تعديلات لم تُرفع بعد» ⇒ تُرفع تلقائياً عند عودة الاتصال.
+   3) إن انتهت صلاحية الجلسة وأنت بدون إنترنت، يفتح التطبيق ببياناتك
+      المحلية بدل شاشة الدخول، ثم يجدّد الجلسة عند عودة الاتصال.
+   ═══════════════════════════════════════════════════════════════════ */
+const baseKey = () => 'ps_base_' + user.id, dirtyKey = () => 'ps_dirty_' + user.id;
+const LAST_USER = 'ps_last_user';
+function storeBase() { try { ls.set(baseKey(), JSON.stringify(BASE)); } catch (e) {} }
+function readBase() { try { return JSON.parse(ls.get(baseKey())); } catch (e) { return null; } }
+const isDirty = () => !!(user && ls.get(dirtyKey()));
+
+/* كل حفظ محلي يعلّم أن هناك ما يجب رفعه */
+const __saveOff = save;
+let saveSeq = 0;
+save = function () { saveSeq++; __saveOff(); if (user) ls.set(dirtyKey(), '1'); if (!navigator.onLine) { clearTimeout(saveTimer); setSync('error'); } };
+
+/* بعد كل رفع ناجح: نحفظ الأساس ونزيل العلامة */
+const __pushOff = pushState;
+let pushing = null;
+pushState = function () {
+  if (!user) return Promise.resolve();
+  if (!navigator.onLine) { setSync('error'); return Promise.resolve(); }
+  if (pushing) return pushing;
+  pushing = (async () => {
+    const seq = saveSeq;
+    await __pushOff();
+    if (syncState === 'saved' && seq === saveSeq) { storeBase(); try { localStorage.removeItem(dirtyKey()); } catch (e) {} }
+  })().finally(() => { pushing = null; });
+  return pushing;
+};
+
+/* التحميل: نستعمل الأساس المحفوظ إن كانت لديك تعديلات محلية لم تُرفع */
+loadState = async function () {
+  let local = null; try { local = JSON.parse(ls.get(cacheKey())); } catch (e) {}
+  let remote = null, failed = false;
+  if (navigator.onLine) {
+    try { const { data, error } = await sb.from('app_state').select('value').eq('key', 'state').maybeSingle(); if (error) throw error; remote = data ? data.value : null; } catch (e) { failed = true; }
+  } else failed = true;
+  const dirty = isDirty(), stored = readBase();
+  if (failed) {                                    // بدون إنترنت: نعمل على النسخة المحلية
+    S = normalize(local);
+    BASE = stored || (dirty ? null : snap(S));
+    setSync(dirty ? 'error' : 'saved');
+    if (!navigator.onLine) setSync('error');
+    return;
+  }
+  if (local && dirty) {                            // تعديلات محلية لم تُرفع: ادمجها مع الخادم
+    S = normalize(local);
+    BASE = stored || snap(remote);
+    pushState();
+  } else {
+    const pick = remote && local ? ((remote.ts || 0) >= (local.ts || 0) ? remote : local) : (remote || local);
+    S = normalize(pick);
+    BASE = snap(remote || S); storeBase();
+    if (pick !== remote) save();
+  }
+};
+
+/* الجلسة بدون إنترنت */
+const __onSessionOff = onSession;
+onSession = async function (session, event) {
+  if (session) { ls.set(LAST_USER, JSON.stringify({ id: session.user.id, email: session.user.email })); return __onSessionOff(session, event); }
+  if (event === 'SIGNED_OUT') { try { localStorage.removeItem(LAST_USER); } catch (e) {} return __onSessionOff(session, event); }
+  let last = null; try { last = JSON.parse(ls.get(LAST_USER)); } catch (e) {}
+  if (last && last.id && ls.get('ps_state_' + last.id) && !navigator.onLine) {
+    if (user && user.id === last.id) return;
+    user = { id: last.id, email: last.email || '' };
+    $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+    await loadState(); render(); setSync('error');
+    return;
+  }
+  return __onSessionOff(session, event);
+};
+
+/* إعادة المحاولة تلقائياً */
+function trySync() {
+  if (!user || !S || !navigator.onLine) return;
+  if (isDirty() || syncState === 'error') pushState();
+}
+addEventListener('online', async () => {
+  try { const { data } = await sb.auth.getSession(); if (!data.session && user) { await sb.auth.refreshSession(); } } catch (e) {}
+  setTimeout(trySync, 800);
+});
+addEventListener('offline', () => { if (user) setSync('error'); });
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trySync(); });
+setInterval(trySync, 30000);
+</script>
+<script>
+/* ───────── PWA: التثبيت على الهاتف + العمل بدون إنترنت ───────── */
+(function () {
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) return;
+  const KEY = 'pwa_dismissed_at';
+  try { const d = +localStorage.getItem(KEY) || 0; if (Date.now() - d < 7 * 864e5) return; } catch (e) {}
+  const T = {
+    ar: { t: 'ثبّت تطبيق إنتاجيتي', s: 'افتحه من الشاشة الرئيسية مثل أي تطبيق', go: 'تثبيت', ios: 'اضغط زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية»' },
+    fr: { t: "Installer l'app Intajiyati", s: "Ouvrez-la depuis l'écran d'accueil", go: 'Installer', ios: "Touchez Partager ⬆︎ puis « Sur l'écran d'accueil »" },
+    en: { t: 'Install the Intajiyati app', s: 'Open it from your home screen like any app', go: 'Install', ios: 'Tap Share ⬆︎ then “Add to Home Screen”' }
+  };
+  const L = () => T[document.documentElement.lang] || T.ar;
+  let deferred = null;
+  function show(ios) {
+    if (document.querySelector('.pwa-bar')) return;
+    const l = L(), bar = document.createElement('div');
+    bar.className = 'pwa-bar'; bar.setAttribute('role', 'dialog');
+    bar.innerHTML = '<img src="icons/icon-192.png" alt=""><div class="pwa-txt"><b>' + l.t + '</b><small>' + (ios ? l.ios : l.s) + '</small></div>' +
+      (ios ? '' : '<button class="pwa-go">' + l.go + '</button>') + '<button class="pwa-x" aria-label="close">×</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('.pwa-x').onclick = () => { try { localStorage.setItem(KEY, Date.now()); } catch (e) {} bar.remove(); };
+    const go = bar.querySelector('.pwa-go');
+    if (go) go.onclick = async () => { bar.remove(); if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; };
+  }
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; setTimeout(() => show(false), 2500); });
+  window.addEventListener('appinstalled', () => { const b = document.querySelector('.pwa-bar'); if (b) b.remove(); });
+  const ua = navigator.userAgent, isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS && /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua)) setTimeout(() => show(true), 4000);
+})();
 </script>
 </body>
 </html>
