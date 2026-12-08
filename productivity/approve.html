@@ -20,10 +20,14 @@
   .email { direction: ltr; font-weight: 700; font-size: 17px; color: #fff; background: #0b0f17; border: 1px solid #222b3d; border-radius: 12px; padding: 12px; margin: 16px 0; word-break: break-all; }
   .badge { display: inline-block; padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; }
   .pending { background: #3b2f0b; color: #fbbf24; } .approved { background: #0d3320; color: #4ade80; } .rejected { background: #3a1212; color: #f87171; }
-  .row { display: flex; gap: 10px; margin-top: 20px; }
+  .step { display: inline-block; background: #3b2f0b; color: #fbbf24; font-weight: 700; font-size: 13px; padding: 6px 14px; border-radius: 99px; margin-top: 6px; }
+  .big { width: 100%; margin-top: 18px; padding: 18px; font-size: 18px; animation: pulse 1.6s ease-in-out infinite; }
+  .alt { width: 100%; margin-top: 12px; background: transparent; color: #9aa4b8; font-size: 14px; font-weight: 400; text-decoration: underline; padding: 8px; }
+  .big-icon { font-size: 52px; margin-top: 10px; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(22,163,74,.0); } 50% { box-shadow: 0 0 0 8px rgba(22,163,74,.25); } }
   button { flex: 1; border: 0; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; color: #fff; font-family: inherit; }
   .ok { background: #16a34a; } .no { background: #dc2626; }
-  button:disabled { opacity: .5; cursor: wait; }
+  button:disabled { opacity: .5; cursor: wait; animation: none; }
   .msg { font-size: 15px; color: #e8ecf4; }
 </style>
 </head>
@@ -45,22 +49,26 @@
   const call = action => fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t, action }) }).then(r => r.json().then(j => ({ ok: r.ok, j })));
 
   function show(row) {
-    const first = want === 'reject' ? 'no' : 'ok';
-    box.innerHTML = `<p>صاحب هذا البريد يريد استخدام التطبيق:</p><div class="email">${esc(row.email)}</div>
+    const act = want === 'reject' ? 'reject' : 'approve';
+    const other = act === 'approve' ? 'reject' : 'approve';
+    const BIG = { approve: '✓ اضغط هنا لتأكيد القبول', reject: '✕ اضغط هنا لتأكيد الرفض' };
+    const SMALL = { approve: 'أو قبول هذا الحساب بدلاً من ذلك', reject: 'أو رفض هذا الحساب بدلاً من ذلك' };
+    const done = row.status !== 'pending';
+    box.innerHTML = `<div class="step">${done ? 'تم اتخاذ قرار سابق لهذا الطلب' : 'خطوة أخيرة — لم يُحفظ قرارك بعد'}</div>
+      <div class="email">${esc(row.email)}</div>
       <p>الحالة الحالية: <span class="badge ${row.status}">${L[row.status] || row.status}</span></p>
-      <div class="row">${first === 'ok'
-        ? '<button class="ok" data-a="approve">✓ قبول</button><button class="no" data-a="reject">✕ رفض</button>'
-        : '<button class="no" data-a="reject">✕ رفض</button><button class="ok" data-a="approve">✓ قبول</button>'}</div>
-      <p style="font-size:12px;margin-top:14px">يمكنك تغيير قرارك لاحقاً من نفس الرابط في الرسالة.</p>`;
+      <button class="big ${act === 'approve' ? 'ok' : 'no'}" data-a="${act}">${BIG[act]}</button>
+      <button class="alt" data-a="${other}">${SMALL[other]}</button>`;
     box.querySelectorAll('button').forEach(b => b.onclick = async () => {
       box.querySelectorAll('button').forEach(x => x.disabled = true);
+      b.textContent = 'جارٍ الحفظ…';
       try {
         const { ok, j } = await call(b.dataset.a);
         if (!ok) throw 0;
         box.innerHTML = j.status === 'approved'
-          ? `<div class="email">${esc(j.email)}</div><p class="msg">✅ تم القبول. يستطيع الآن تسجيل الدخول واستخدام التطبيق ببياناته الخاصة.</p>`
-          : `<div class="email">${esc(j.email)}</div><p class="msg">⛔ تم الرفض. لن يستطيع الوصول إلى التطبيق.</p>`;
-      } catch (e) { box.innerHTML = '<p class="msg">تعذّر تنفيذ الطلب. تحقق من الاتصال وأعد فتح الرابط من الرسالة.</p>'; }
+          ? `<div class="big-icon">✅</div><div class="email">${esc(j.email)}</div><p class="msg"><b>تم القبول وحُفظ.</b><br>يستطيع الآن الدخول إلى التطبيق (يضغط «تحقّق مرة أخرى» أو يعيد فتحه).</p>`
+          : `<div class="big-icon">⛔</div><div class="email">${esc(j.email)}</div><p class="msg"><b>تم الرفض وحُفظ.</b><br>لن يستطيع الوصول إلى التطبيق.</p>`;
+      } catch (e) { box.innerHTML = '<p class="msg">تعذّر حفظ القرار. تحقق من الاتصال وأعد فتح الرابط من الرسالة.</p>'; }
     });
   }
 
