@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Intajiyati</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://flagcdn.com; connect-src 'self' https://ixlcjuciuepedctqkcsz.supabase.co wss://ixlcjuciuepedctqkcsz.supabase.co https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://flagcdn.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- PWA: تطبيق الهاتف -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b0f17">
@@ -663,7 +665,7 @@ ar: {
   email: 'البريد الإلكتروني', password: 'كلمة المرور', newPassword: 'كلمة المرور الجديدة', forgot: 'نسيت كلمة المرور؟', noAccount: 'ليس لديك حساب؟ أنشئ واحداً', haveAccount: 'لديك حساب؟ سجّل الدخول',
   resetTitle: 'استعادة كلمة المرور', resetSub: 'أدخل بريدك وسنرسل لك رابط الاستعادة.', sendReset: 'إرسال رابط الاستعادة', backSignin: 'العودة لتسجيل الدخول',
   errCreds: 'البريد أو كلمة المرور غير صحيحة.', errConfirm: 'يجب تأكيد بريدك الإلكتروني أولاً. تحقق من صندوق الوارد.', errShort: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.', errExists: 'هذا البريد مسجّل مسبقاً.', errNet: 'تعذّر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.', errGeneric: 'حدث خطأ. حاول مرة أخرى.',
-  okConfirm: 'تم إنشاء الحساب. افتح رابط التأكيد المرسل إلى بريدك ثم سجّل الدخول.', okReset: 'إن كان البريد مسجّلاً، فقد أرسلنا إليه رابط الاستعادة.', okPassword: 'تم تحديث كلمة المرور.',
+  okConfirm: 'تم إنشاء الحساب. افتح رابط التأكيد المرسل إلى بريدك، ثم انتظر موافقة صاحب التطبيق قبل الدخول.', okReset: 'إن كان البريد مسجّلاً، فقد أرسلنا إليه رابط الاستعادة.', okPassword: 'تم تحديث كلمة المرور.',
   dashboard: 'لوحة التحكم', weekly: 'التخطيط الأسبوعي', daily: 'الروتين اليومي', habits: 'العادات', habitmap: 'خريطة العادات', projects: 'المشاريع', notes: 'الملاحظات', analytics: 'تحليل الأداء', settings: 'الإعدادات',
   nMain: 'الرئيسية', nPlan: 'التخطيط', nTrack: 'التتبع', nWork: 'العمل', nAccount: 'الحساب',
   saved: 'تم الحفظ', saving: 'جارٍ الحفظ…', offline: 'محفوظ محلياً فقط', signout: 'تسجيل الخروج',
@@ -693,7 +695,7 @@ fr: {
   email: 'Adresse e-mail', password: 'Mot de passe', newPassword: 'Nouveau mot de passe', forgot: 'Mot de passe oublié ?', noAccount: 'Pas de compte ? Créez-en un', haveAccount: 'Déjà inscrit ? Connectez-vous',
   resetTitle: 'Réinitialiser le mot de passe', resetSub: 'Saisissez votre e-mail pour recevoir un lien de réinitialisation.', sendReset: 'Envoyer le lien', backSignin: 'Retour à la connexion',
   errCreds: 'E-mail ou mot de passe incorrect.', errConfirm: 'Confirmez d’abord votre e-mail. Vérifiez votre boîte de réception.', errShort: 'Le mot de passe doit contenir au moins 6 caractères.', errExists: 'Cet e-mail est déjà inscrit.', errNet: 'Connexion au serveur impossible. Vérifiez votre réseau puis réessayez.', errGeneric: 'Une erreur est survenue. Réessayez.',
-  okConfirm: 'Compte créé. Ouvrez le lien de confirmation reçu par e-mail, puis connectez-vous.', okReset: 'Si cet e-mail est inscrit, un lien de réinitialisation vient d’être envoyé.', okPassword: 'Mot de passe mis à jour.',
+  okConfirm: 'Compte créé. Ouvrez le lien de confirmation reçu par e-mail, puis attendez la validation du propriétaire.', okReset: 'Si cet e-mail est inscrit, un lien de réinitialisation vient d’être envoyé.', okPassword: 'Mot de passe mis à jour.',
   dashboard: 'Tableau de bord', weekly: 'Plan de la semaine', daily: 'Routine du jour', habits: 'Habitudes', habitmap: 'Carte des habitudes', projects: 'Projets', notes: 'Notes', analytics: 'Statistiques', settings: 'Paramètres',
   nMain: 'Accueil', nPlan: 'Planification', nTrack: 'Suivi', nWork: 'Travail', nAccount: 'Compte',
   saved: 'Enregistré', saving: 'Enregistrement…', offline: 'Enregistré en local uniquement', signout: 'Se déconnecter',
@@ -723,7 +725,7 @@ en: {
   email: 'Email address', password: 'Password', newPassword: 'New password', forgot: 'Forgot password?', noAccount: 'No account? Create one', haveAccount: 'Have an account? Sign in',
   resetTitle: 'Reset password', resetSub: 'Enter your email and we will send you a reset link.', sendReset: 'Send reset link', backSignin: 'Back to sign in',
   errCreds: 'Wrong email or password.', errConfirm: 'Confirm your email first. Check your inbox.', errShort: 'Password must be at least 6 characters.', errExists: 'This email is already registered.', errNet: 'Can’t reach the server. Check your connection and try again.', errGeneric: 'Something went wrong. Try again.',
-  okConfirm: 'Account created. Open the confirmation link in your email, then sign in.', okReset: 'If that email is registered, a reset link is on its way.', okPassword: 'Password updated.',
+  okConfirm: 'Account created. Open the confirmation link in your email, then wait for the owner to approve you.', okReset: 'If that email is registered, a reset link is on its way.', okPassword: 'Password updated.',
   dashboard: 'Dashboard', weekly: 'Weekly plan', daily: 'Daily routine', habits: 'Habits', habitmap: 'Habit map', projects: 'Projects', notes: 'Notes', analytics: 'Analytics', settings: 'Settings',
   nMain: 'Home', nPlan: 'Planning', nTrack: 'Tracking', nWork: 'Work', nAccount: 'Account',
   saved: 'Saved', saving: 'Saving…', offline: 'Saved on this device only', signout: 'Sign out',
@@ -967,7 +969,7 @@ function renderAuth() {
     <h1>${t(reset ? 'resetTitle' : up ? 'signup' : 'signin')}</h1><p class="auth-sub">${t(reset ? 'resetSub' : up ? 'signupSub' : 'signinSub')}</p>
     ${!sb ? `<div class="msg err">${t('libMissing')}</div>` : ''}${authMsg ? `<div class="msg ${authMsg.ok ? 'ok' : 'err'}" role="alert">${esc(authMsg.text)}</div>` : ''}
     <form id="authForm"><div class="field"><label for="aEmail">${t('email')}</label><input id="aEmail" type="email" required autocomplete="email" dir="ltr"></div>
-    ${reset ? '' : `<div class="field"><label for="aPw">${t('password')}</label><input id="aPw" type="password" required minlength="6" autocomplete="${up ? 'new-password' : 'current-password'}" dir="ltr"></div>`}
+    ${reset ? '' : `<div class="field"><label for="aPw">${t('password')}</label><input id="aPw" type="password" required minlength="${up ? 8 : 6}" autocomplete="${up ? 'new-password' : 'current-password'}" dir="ltr"></div>`}
     <button class="btn btn-primary btn-block" id="aBtn" ${sb ? '' : 'disabled'}>${t(reset ? 'sendReset' : up ? 'signup' : 'signin')}</button></form>
     <div class="auth-links">${reset ? `<button class="link" onclick="setAuthMode('signin')">${t('backSignin')}</button>` : `<button class="link" onclick="setAuthMode('${up ? 'signin' : 'signup'}')">${t(up ? 'haveAccount' : 'noAccount')}</button>${up ? '' : `<button class="link" onclick="setAuthMode('reset')">${t('forgot')}</button>`}`}</div></div>`;
   $('authForm').onsubmit = submitAuth;
@@ -3823,6 +3825,79 @@ addEventListener('online', async () => {
 addEventListener('offline', () => { if (user) setSync('error'); });
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trySync(); });
 setInterval(trySync, 30000);
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   الحماية: لا يدخل أحد إلا بموافقة صاحب التطبيق
+   - كل حساب جديد يبقى «بانتظار الموافقة» ويصل لصاحب التطبيق بريد للقبول أو الرفض.
+   - قاعدة البيانات نفسها (RLS) ترفض القراءة والحفظ لغير المقبولين، فهذه
+     الشاشة للتوضيح فقط وليست خط الحماية الوحيد.
+   - عند تسجيل الخروج تُمسح البيانات المحفوظة على هذا الجهاز.
+   ═══════════════════════════════════════════════════════════════════ */
+const ACC_KEY = 'ps_access_';
+let accessStatus = null;
+const ACC_T = {
+  ar: { pending: 'حسابك بانتظار الموافقة', pendingSub: 'أُرسل طلبك إلى صاحب التطبيق. ستتمكن من الدخول فور قبوله.', rejected: 'لم تتم الموافقة على هذا الحساب', rejectedSub: 'لا يمكنك استخدام هذا التطبيق بهذا الحساب.', check: 'تحقّق مرة أخرى', out: 'تسجيل الخروج', confirmOut: 'لديك تعديلات لم تُرفع بعد لأنك بدون إنترنت، وستُحذف من هذا الجهاز عند الخروج. هل تريد الخروج؟' },
+  fr: { pending: 'Votre compte attend une validation', pendingSub: "Votre demande a été envoyée au propriétaire. Vous pourrez entrer dès qu'elle sera acceptée.", rejected: "Ce compte n'a pas été accepté", rejectedSub: "Vous ne pouvez pas utiliser l'application avec ce compte.", check: 'Vérifier à nouveau', out: 'Se déconnecter', confirmOut: 'Des modifications non synchronisées (hors ligne) seront supprimées de cet appareil. Se déconnecter ?' },
+  en: { pending: 'Your account is waiting for approval', pendingSub: "Your request was sent to the app's owner. You can sign in as soon as it's accepted.", rejected: 'This account was not approved', rejectedSub: "You can't use this app with this account.", check: 'Check again', out: 'Sign out', confirmOut: 'You have offline changes that were not uploaded; they will be removed from this device. Sign out?' }
+};
+const at = k => (ACC_T[lang] || ACC_T.ar)[k];
+
+async function fetchAccess(uid) {
+  try { const { data, error } = await sb.from('access').select('status').eq('user_id', uid).maybeSingle(); if (error) throw error; return data ? data.status : 'pending'; }
+  catch (e) { return null; }
+}
+function wipeLocal(uid) {
+  try {
+    for (const k of ['ps_state_', 'ps_base_', 'ps_dirty_', ACC_KEY]) localStorage.removeItem(k + uid);
+    localStorage.removeItem(LAST_USER);
+  } catch (e) {}
+}
+function renderPending(st, email) {
+  applyChrome(); $('app').classList.add('hidden'); const el = $('auth'); el.classList.remove('hidden');
+  const rej = st === 'rejected';
+  el.innerHTML = `<div class="auth-card"><div class="auth-top"><div class="brand"><div class="brand-mark">${ic('logo')}</div>${t('app')}</div></div>
+    <div style="font-size:46px;text-align:center;margin:8px 0">${rej ? '⛔' : '⏳'}</div>
+    <h1 style="text-align:center">${at(rej ? 'rejected' : 'pending')}</h1>
+    <p class="auth-sub" style="text-align:center">${at(rej ? 'rejectedSub' : 'pendingSub')}</p>
+    <div class="msg" style="text-align:center" dir="ltr">${esc(email || '')}</div>
+    ${rej ? '' : `<button class="btn btn-primary btn-block" id="accCheck">${at('check')}</button>`}
+    <div class="auth-links"><button class="link" id="accOut">${at('out')}</button></div></div>`;
+  const c = $('accCheck'); if (c) c.onclick = async () => { c.disabled = true; const { data } = await sb.auth.getSession(); await onSession(data.session, 'CHECK'); };
+  $('accOut').onclick = () => sb.auth.signOut();
+}
+
+const __onSessionAcc = onSession;
+onSession = async function (session, event) {
+  if (session) {
+    const uid = session.user.id;
+    if (!(user && user.id === uid && accessStatus === 'approved')) {
+      let st = await fetchAccess(uid);
+      if (st === null) st = ls.get(ACC_KEY + uid);            // بدون إنترنت: آخر حالة معروفة
+      if (st) ls.set(ACC_KEY + uid, st);
+      accessStatus = st;
+      if (st !== 'approved') {
+        if (st === 'rejected') wipeLocal(uid);
+        user = null; S = null; try { localStorage.removeItem(LAST_USER); } catch (e) {}
+        renderPending(st || 'pending', session.user.email);
+        return;
+      }
+    }
+  } else accessStatus = null;
+  return __onSessionAcc(session, event);
+};
+
+/* تسجيل الخروج يمسح بيانات هذا الجهاز */
+signOut = async function () {
+  const uid = user && user.id;
+  clearTimeout(saveTimer);
+  try { await pushState(); } catch (e) {}
+  if (uid && ls.get('ps_dirty_' + uid) && !confirm(at('confirmOut'))) return;
+  if (uid) wipeLocal(uid);
+  accessStatus = null;
+  await sb.auth.signOut();
+};
 </script>
 <script>
 /* ───────── PWA: التثبيت على الهاتف + العمل بدون إنترنت ───────── */
