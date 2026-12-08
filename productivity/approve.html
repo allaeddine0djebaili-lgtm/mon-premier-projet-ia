@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; connect-src https://ixlcjuciuepedctqkcsz.supabase.co; base-uri 'none'; form-action 'none'">
+<title>طلب دخول — إنتاجيتي</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px;
+    font-family: Tahoma, "Segoe UI", Arial, sans-serif; background: #0b0f17; color: #e8ecf4; }
+  .card { width: 100%; max-width: 420px; background: #121826; border: 1px solid #222b3d; border-radius: 20px; padding: 28px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .logo { width: 60px; height: 60px; border-radius: 16px; }
+  h1 { font-size: 20px; margin: 14px 0 6px; }
+  p { color: #9aa4b8; line-height: 1.6; margin: 8px 0; }
+  .email { direction: ltr; font-weight: 700; font-size: 17px; color: #fff; background: #0b0f17; border: 1px solid #222b3d; border-radius: 12px; padding: 12px; margin: 16px 0; word-break: break-all; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; }
+  .pending { background: #3b2f0b; color: #fbbf24; } .approved { background: #0d3320; color: #4ade80; } .rejected { background: #3a1212; color: #f87171; }
+  .row { display: flex; gap: 10px; margin-top: 20px; }
+  button { flex: 1; border: 0; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; color: #fff; font-family: inherit; }
+  .ok { background: #16a34a; } .no { background: #dc2626; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .msg { font-size: 15px; color: #e8ecf4; }
+</style>
+</head>
+<body>
+<div class="card">
+  <img class="logo" src="icons/icon-192.png" alt="">
+  <h1>طلب دخول إلى إنتاجيتي</h1>
+  <div id="box"><p>جارٍ التحميل…</p></div>
+</div>
+<script>
+(function () {
+  const API = 'https://ixlcjuciuepedctqkcsz.supabase.co/functions/v1/access-decide';
+  const q = new URLSearchParams(location.search), t = q.get('t') || '', want = q.get('a');
+  const box = document.getElementById('box');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const L = { pending: 'بانتظار قرارك', approved: 'مقبول', rejected: 'مرفوض' };
+  // نخفي الرمز من شريط العنوان حتى لا يبقى في سجل المتصفح
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  const call = action => fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t, action }) }).then(r => r.json().then(j => ({ ok: r.ok, j })));
+
+  function show(row) {
+    const first = want === 'reject' ? 'no' : 'ok';
+    box.innerHTML = `<p>صاحب هذا البريد يريد استخدام التطبيق:</p><div class="email">${esc(row.email)}</div>
+      <p>الحالة الحالية: <span class="badge ${row.status}">${L[row.status] || row.status}</span></p>
+      <div class="row">${first === 'ok'
+        ? '<button class="ok" data-a="approve">✓ قبول</button><button class="no" data-a="reject">✕ رفض</button>'
+        : '<button class="no" data-a="reject">✕ رفض</button><button class="ok" data-a="approve">✓ قبول</button>'}</div>
+      <p style="font-size:12px;margin-top:14px">يمكنك تغيير قرارك لاحقاً من نفس الرابط في الرسالة.</p>`;
+    box.querySelectorAll('button').forEach(b => b.onclick = async () => {
+      box.querySelectorAll('button').forEach(x => x.disabled = true);
+      try {
+        const { ok, j } = await call(b.dataset.a);
+        if (!ok) throw 0;
+        box.innerHTML = j.status === 'approved'
+          ? `<div class="email">${esc(j.email)}</div><p class="msg">✅ تم القبول. يستطيع الآن تسجيل الدخول واستخدام التطبيق ببياناته الخاصة.</p>`
+          : `<div class="email">${esc(j.email)}</div><p class="msg">⛔ تم الرفض. لن يستطيع الوصول إلى التطبيق.</p>`;
+      } catch (e) { box.innerHTML = '<p class="msg">تعذّر تنفيذ الطلب. تحقق من الاتصال وأعد فتح الرابط من الرسالة.</p>'; }
+    });
+  }
+
+  if (!/^[0-9a-f-]{36}$/i.test(t)) { box.innerHTML = '<p class="msg">الرابط غير صالح.</p>'; return; }
+  call('info').then(({ ok, j }) => ok ? show(j) : (box.innerHTML = '<p class="msg">هذا الطلب غير موجود أو انتهت صلاحيته.</p>'))
+    .catch(() => box.innerHTML = '<p class="msg">تعذّر الاتصال. حاول مرة أخرى.</p>');
+})();
+</script>
+</body>
+</html>
