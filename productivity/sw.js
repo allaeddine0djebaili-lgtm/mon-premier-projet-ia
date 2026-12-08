@@ -1,5 +1,5 @@
 /* Intajiyati service worker — يجعل التطبيق قابلاً للتثبيت ويعمل بدون إنترنت */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'intajiyati-' + VERSION;
 const CORE = [
   './',
@@ -44,15 +44,20 @@ self.addEventListener('fetch', e => {
 
   // صفحة التطبيق: الشبكة أولاً (لتصلك التحديثات)، ثم النسخة المخزنة عند انقطاع الإنترنت
   if (req.mode === 'navigate') {
+    // صفحة التطبيق فقط تُحفظ كنسخة بدون إنترنت؛ الصفحات الأخرى (مثل approve.html) لا تُخزَّن
+    const scope = new URL(self.registration.scope);
+    const isApp = url.origin === scope.origin && (url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html');
+    if (!isApp) return;
     e.respondWith(
       fetch(req)
-        .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; })
+        .then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); } return res; })
         .catch(() => caches.match('./index.html'))
     );
     return;
   }
 
   // ملفات ثابتة (الخطوط، مكتبة Supabase، الأيقونات): من التخزين فوراً مع تحديث في الخلفية
+  if (url.pathname.endsWith('/approve.html')) return;
   if (url.origin === self.location.origin || STATIC_HOSTS.includes(url.hostname)) {
     e.respondWith(
       caches.open(CACHE).then(async c => {
