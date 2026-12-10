@@ -4039,7 +4039,7 @@ const TXW = {
   wLent: ['أموالي عند الناس', 'Prêté aux autres', 'Lent to others'],
   wDebt: ['ديون عليّ', 'Mes dettes', 'My debts'],
   wOfNet: ['من الثروة', 'du patrimoine', 'of net worth'],
-  wToCollect: ['قيد الاسترجاع', 'à récupérer', 'to collect'],
+  wToCollect: ['قيد الاسترجاع · غير محسوبة في الثروة', 'à récupérer · hors patrimoine', 'to collect · not counted in net worth'],
   wAdd: ['إضافة مال', 'Ajouter', 'Add money'],
   wAddLoan: ['تسجيل قرض', 'Nouveau prêt', 'New loan'],
   wAddDebt: ['تسجيل دين عليّ', 'Nouvelle dette', 'New debt'],
@@ -4105,7 +4105,8 @@ const TXW = {
   wErrRate: ['أدخل سعراً أكبر من صفر.', 'Saisissez un taux supérieur à zéro.', 'Enter a rate above zero.'],
   wInCash: ['{p}% من ثروتك نقود في المنزل', '{p}% de votre patrimoine est en liquide', '{p}% of your net worth is cash at home'],
   wInFx: ['{p}% من ثروتك بالعملة الصعبة', '{p}% de votre patrimoine est en devises', '{p}% of your net worth is in foreign currency'],
-  wInLent: ['{p}% من ثروتك عند الناس', '{p}% de votre patrimoine est prêté', '{p}% of your net worth is lent out'],
+  wInLent: ['أموالك عند الناس تعادل {p}% من ثروتك', 'Vos prêts équivalent à {p}% de votre patrimoine', 'Your loans equal {p}% of your net worth'],
+  wLentOut: ['عند الناس (غير محسوبة)', 'Prêté (non compté)', 'Lent out (not counted)'],
   wInLate: ['{n} قرض تجاوز موعد استرجاعه', '{n} prêt(s) en retard', '{n} loan(s) past due'],
   wInDebt: ['ديونك = {p}% من أصولك', 'Vos dettes = {p}% de vos avoirs', 'Your debts = {p}% of your assets'],
 };
@@ -4149,8 +4150,8 @@ function wTotals() {
   W().items.forEach(x => {
     const v = wVal(x);
     if (x.kind === 'debt') { o.debt += v; return; }
+    if (x.kind === 'lent') { o.lent += v; if (v > 0 && x.due && x.due < td) o.late++; return; }   /* القروض لا تدخل في الثروة حتى تُسترجع */
     o.assets += v;
-    if (x.kind === 'lent') { o.lent += v; if (v > 0 && x.due && x.due < td) o.late++; }
     if (W_LIQ.includes(x.kind)) o.liquid += v;
     if (x.kind === 'cash') o.cash += v;
     if (x.cur !== 'DZD' && x.kind !== 'lent') o.fx += v;
@@ -4250,7 +4251,7 @@ PAGES.wealth = function () {
   const eq = [['EUR', '€'], ['USD', '$']].map(([c]) => `<span class="num">≈ ${wm(wMoney(tot.net / wRate(c), c))}</span>`).join('');
   const heroHtml = `<section class="w-hero"><div class="hero-bg"></div><div style="min-width:0"><div class="w-eyebrow"><i></i>${t('wNet')}</div>
     <div class="w-big num ${tot.net < 0 ? 'neg' : ''}">${wCount(Math.round(tot.net), 'm')}</div><div class="page-sub">${t('wSub')}</div>
-    <div class="w-eq">${eq}${delta ? `<span class="num ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'} ${wm(wCompact(Math.abs(delta)))} ${t('wThisMonth')}</span>` : ''}${tot.debt ? `<span class="num down">${t('wDebt')}: ${wm(wCompact(tot.debt))}</span>` : ''}</div>
+    <div class="w-eq">${eq}${delta ? `<span class="num ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'} ${wm(wCompact(Math.abs(delta)))} ${t('wThisMonth')}</span>` : ''}${tot.lent ? `<span class="num" style="color:var(--purple)">🤝 ${t('wLentOut')}: ${wm(wCompact(tot.lent))}</span>` : ''}${tot.debt ? `<span class="num down">${t('wDebt')}: ${wm(wCompact(tot.debt))}</span>` : ''}</div>
     <div class="actions" style="margin-top:18px">${actions}</div></div><div class="w-art">${wArt()}</div></section>`;
   const pc = v => tot.net > 0 ? Math.round(v / tot.net * 100) : 0;
   const k4 = (lbl, v, sub, col, emo, i) => `<section class="card w-kpi" style="--i:${i}"><div class="fkpi"><div style="min-width:0"><div class="card-title">${lbl}</div><div class="kpi num" style="color:${col}">${wCount(Math.round(v))}</div><div class="kpi-label">${sub}</div></div><div class="fi" style="background:color-mix(in srgb, ${col} 16%, transparent);font-size:19px">${emo}</div></div><div class="bar" style="margin-top:12px"><div style="width:${Math.min(100, pc(v))}%;background:${col}"></div></div></section>`;
@@ -4264,7 +4265,7 @@ PAGES.wealth = function () {
   if (tot.debt && tot.assets) ins.push(['🧾', tw('wInDebt', { p: Math.round(tot.debt / tot.assets * 100) }), 'var(--pink)']);
   const insHtml = ins.length ? `<div class="w-ins">${ins.map(([e, s, c], i) => `<span style="--c:${c};--i:${i}">${e} ${esc(s)}</span>`).join('')}</div>` : '';
   /* التوزيع */
-  const assetsList = items.filter(x => x.kind !== 'debt');
+  const assetsList = items.filter(x => !W_LOAN(x.kind));
   let rows;
   if (wView === 'cur') { const m = new Map(); assetsList.forEach(x => m.set(x.cur, (m.get(x.cur) || 0) + wVal(x))); const cc = { DZD: '#10d9a0', EUR: '#4a9eff', USD: '#22c55e', GBP: '#9b6dff', CAD: '#ff6b35', SAR: '#2dd4bf', AED: '#ffd166', TRY: '#ff6b9d' }; rows = [...m].map(([c, v]) => ({ n: c, v, c: cc[c] || '#94a3b8', e: W_SYM[c] !== c ? W_SYM[c] : '' })); }
   else { const m = new Map(); assetsList.forEach(x => m.set(x.kind, (m.get(x.kind) || 0) + wVal(x))); rows = [...m].map(([k, v]) => ({ n: t('wk_' + k), v, c: WK[k][1], e: WK[k][0] })); }
