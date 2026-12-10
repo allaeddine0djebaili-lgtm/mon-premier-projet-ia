@@ -4571,7 +4571,7 @@ function iCard(x, i) {
     <div class="hd"><div style="min-width:0"><div class="ty">${t('it_' + x.itype)}${x.closed ? ` · ${t('iClosed')}` : ''}</div><div class="nm" title="${esc(x.name)}">${esc(x.name)}</div><div class="du">${x.date ? `${t('iSinceStart')} ${iDur(c.days)} · ${wDate(x.date)}` : ''}</div></div><span class="em">${e}</span></div>
     <div class="body"><div class="iring"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--surface3)" stroke-width="4"/><circle class="pr" style="--i:${i}" cx="21" cy="21" r="15.915" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${p} ${100 - p}"/></svg><div class="c"><div><b class="num" style="color:${col}">${iPct(c.roi, 0)}</b><small>${t('iRoi')}</small></div></div></div>
       <div class="istats"><div><span>${t('iCapital')}</span><b class="num">${wm(wMoney(c.cap, x.cur))}</b></div><div><span>${t('iCurVal')}</span><b class="num">${wm(wMoney(c.val, x.cur))}</b></div><div><span>${t('iGain')}</span><b class="num" style="color:${col}">${wm('\u2066' + (up ? '+' : '') + wMoney(c.gain, x.cur) + '\u2069')}</b></div><div><span>${t('iAnnual')}</span><b class="num" style="color:${c.ann === null ? 'var(--muted)' : c.ann >= 0 ? 'var(--green)' : 'var(--pink)'}">${c.ann === null ? '—' : iPct(c.ann)}</b></div>${c.ret ? `<div style="grid-column:1/3"><span>${t('iRet')}</span><b class="num" style="color:var(--teal)">${wm(wMoney(c.ret, x.cur))}</b></div>` : ''}</div></div>
-    ${iSpark(x, up ? '#10d9a0' : '#ff6b9d')}
+    ${iSpark(x, up ? '#10d9a0' : '#ff6b9d')}${typeof iRiskStrip === 'function' ? iRiskStrip(x, i) : ''}
     <div class="iacts">${x.closed ? '' : `<button class="btn btn-primary" onclick="iValue('${x.id}')">📈 ${t('iUpdVal')}</button><button class="btn btn-ghost" onclick="iFlow('${x.id}','out')">💰 ${t('iAddRet')}</button><button class="btn btn-ghost" onclick="iFlow('${x.id}','in')">➕ ${t('iAddCap')}</button><button class="btn btn-ghost" onclick="iClose('${x.id}')">🏁 ${t('iClose')}</button>`}<span style="flex:1"></span><button class="icon-btn" onclick="iForm('${x.id}')" aria-label="${t('wEdit')}">${ic('edit')}</button><button class="icon-btn danger" onclick="wDel('${x.id}')" aria-label="${t('delete')}">${ic('trash')}</button></div></section>`;
 }
 function iPerf(list) {
@@ -4626,7 +4626,7 @@ PAGES.invest = function () {
   const sim = card(`🧮 ${t('iSim')} <span style="text-transform:none;font-weight:600;color:var(--faint);letter-spacing:0">· ${t('iSimSub')}</span>`, `<div class="isim"><div class="ctl">${iSimRow('p', t('iSimP'), 0, 10000000, 50000, iSimS.p)}${iSimRow('m', t('iSimM'), 0, 300000, 5000, iSimS.m)}${iSimRow('r', t('iSimR'), 0, 40, 0.5, iSimS.r)}${iSimRow('y', t('iSimY'), 1, 30, 1, iSimS.y)}</div><div id="isimOut">${iSimChart()}</div></div>`, '', 'margin-top:20px');
   const heroTop = (big, chips) => `<section class="w-hero"><div class="hero-bg"></div><div style="min-width:0"><div class="w-eyebrow"><i></i>${t('iValueNow')}</div><div class="w-big num ${tt.gain < 0 ? 'neg' : ''}">${big}</div><div class="page-sub">${t('iSub')} · <b>${t('iNotNet')}</b></div><div class="w-eq">${chips}</div><div class="actions" style="margin-top:18px">${actions}</div></div><div class="w-art i-art">${iArt()}</div></section>`;
   if (!list.length) return `<div class="wpage ${wHide ? 'w-hidden' : ''}">${heroTop(wMoney(0), '')}<section class="card w-empty"><div class="big">🌱</div><h3>${t('iEmptyT')}</h3><p>${t('iEmptyP')}</p><div class="w-quick">${Object.keys(ITYPES).map((k, i) => `<button style="--i:${i}" onclick="iForm(null,'${k}')">${ITYPES[k][0]} ${t('it_' + k)}</button>`).join('')}</div></section>${sim}</div>`;
-  const chips = `<span class="num">${t('iCapital')}: ${wm(wCompact(tt.cap))}</span><span class="num ${tt.gain >= 0 ? 'up' : 'down'}">${tt.gain >= 0 ? '▲' : '▼'} ${wm(wCompact(Math.abs(tt.gain)))} · ${iPct(tt.roi)}</span>${tt.ann !== null ? `<span class="num ${tt.ann >= 0 ? 'up' : 'down'}">${t('iAnnual')}: ${iPct(tt.ann)}</span>` : ''}<span class="num">${tt.active} ${t('iActive')}</span>`;
+  const chips = `<span class="num">${t('iCapital')}: ${wm(wCompact(tt.cap))}</span><span class="num ${tt.gain >= 0 ? 'up' : 'down'}">${tt.gain >= 0 ? '▲' : '▼'} ${wm(wCompact(Math.abs(tt.gain)))} · ${iPct(tt.roi)}</span>${tt.ann !== null ? `<span class="num ${tt.ann >= 0 ? 'up' : 'down'}">${t('iAnnual')}: ${iPct(tt.ann)}</span>` : ''}<span class="num">${tt.active} ${t('iActive')}</span>${(() => { const pr = typeof iPortRisk === 'function' ? iPortRisk() : null; if (pr === null) return ''; const [lv, c] = rLevel(pr); return `<span class="num" style="color:${c}">⚠️ ${t('rPort')}: ${rPctS(pr)} · ${t(lv)}</span>`; })()}`;
   const pc = v => tt.cap > 0 ? Math.round(v / tt.cap * 100) : 0;
   const k4 = (lbl, v, sub, col, emo, i, bar) => `<section class="card w-kpi" style="--i:${i}"><div class="fkpi"><div style="min-width:0"><div class="card-title">${lbl}</div><div class="kpi num" style="color:${col}">${wCount(Math.round(v))}</div><div class="kpi-label">${sub}</div></div><div class="fi" style="background:color-mix(in srgb, ${col} 16%, transparent);font-size:19px">${emo}</div></div><div class="bar" style="margin-top:12px"><div style="width:${Math.min(100, Math.max(0, bar))}%;background:${col}"></div></div></section>`;
   const gcol = tt.gain >= 0 ? 'var(--green)' : 'var(--pink)';
@@ -4706,6 +4706,179 @@ function iClose(id) {
     if (iCalc(x).gain > 0) confetti(90);
     iCommit();
   } });
+}
+</script>
+<style>
+/* ═════════ مؤشر خطر الفشل ═════════ */
+.irisk { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); cursor: pointer; transition: border-color .2s, transform .2s; }
+.irisk:hover { border-color: var(--rc); transform: translateY(-2px); }
+.irisk .tp { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.irisk .tp b { font-size: 16px; color: var(--rc); }
+.irisk .lv { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 20px; color: var(--rc); background: color-mix(in srgb, var(--rc) 16%, transparent); }
+.rbar { position: relative; height: 8px; border-radius: 8px; margin-top: 9px; background: linear-gradient(90deg, #10d9a0, #ffd166 40%, #ff6b35 65%, #ef4444); }
+.rbar i { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--rc); transform: translate(-50%, -50%); box-shadow: 0 2px 8px #0006; left: var(--p); }
+.main.anim .rbar i, .rmodal .rbar i { animation: rslide 1.3s cubic-bezier(.3, 1.4, .5, 1) backwards; animation-delay: calc(450ms + var(--i, 0) * 90ms); }
+.irisk.hi .rbar i { box-shadow: 0 0 0 0 var(--rc); animation: rslide 1.3s cubic-bezier(.3, 1.4, .5, 1) backwards, rpulse 1.8s ease-out 1.8s infinite; }
+.rmodal { max-width: 560px !important; }
+.rgauge { position: relative; width: 240px; margin: 0 auto 4px; }
+.rgauge svg { width: 100%; display: block; overflow: visible; }
+.rgauge .needle { transform-origin: 120px 120px; transform: rotate(var(--a)); animation: rneedle 1.5s cubic-bezier(.3, 1.6, .5, 1) backwards .15s; }
+.rgauge .val { text-align: center; margin-top: 4px; }
+.rgauge .val b { font-size: 34px; font-weight: 800; color: var(--rc); display: block; line-height: 1; }
+.rgauge .val span { font-size: 12px; font-weight: 800; color: var(--rc); }
+.rnote { text-align: center; font-size: 12px; color: var(--muted); margin: 6px 0 14px; }
+.rfac { display: flex; flex-direction: column; gap: 9px; margin-bottom: 16px; }
+.rfac .f { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 12.5px; animation: rise .45s cubic-bezier(.2, .7, .2, 1) backwards; animation-delay: calc(200ms + var(--i) * 60ms); }
+.rfac .f .e { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--surface2); }
+.rfac .f .n { font-weight: 700; }
+.rfac .f .d { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.rfac .f .p { font-weight: 800; font-size: 13px; }
+.rh { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 0 10px; }
+.rq { display: flex; flex-direction: column; gap: 10px; }
+.rq .q { display: flex; flex-direction: column; gap: 6px; }
+.rq .q > span { font-size: 13px; font-weight: 700; }
+.rq .seg { width: 100%; }
+.rq .seg button { flex: 1; padding: 7px 6px; }
+.rq .seg button.g.on { background: var(--green); } .rq .seg button.m.on { background: #e0a106; } .rq .seg button.b.on { background: var(--pink); }
+.rtips { display: flex; flex-direction: column; gap: 8px; }
+.rtips div { font-size: 12.5px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, var(--surface2)); border-inline-start: 3px solid var(--accent); animation: rise .45s cubic-bezier(.2, .7, .2, 1) backwards; animation-delay: calc(300ms + var(--i) * 70ms); }
+.rdisc { font-size: 11px; color: var(--faint); margin-top: 14px; text-align: center; }
+@keyframes rslide { from { left: 0; } }
+@keyframes rneedle { from { transform: rotate(-90deg); } }
+@keyframes rpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--rc) 70%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
+@media (prefers-reduced-motion: reduce) { .rbar i, .rgauge .needle, .rfac .f, .rtips div { animation: none !important; } }
+</style>
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   مؤشر خطر الفشل — يُحسب من أداء الاستثمار + أسئلة التقييم
+   ═══════════════════════════════════════════════════════════════════ */
+const TXR = {
+  rTitle: ['خطر الفشل', 'Risque d’échec', 'Failure risk'],
+  rPort: ['خطر المحفظة', 'Risque du portefeuille', 'Portfolio risk'],
+  rAnalyze: ['تحليل المخاطر', 'Analyse du risque', 'Risk analysis'],
+  rL1: ['منخفض', 'Faible', 'Low'], rL2: ['متوسط', 'Moyen', 'Medium'], rL3: ['مرتفع', 'Élevé', 'High'], rL4: ['حرج', 'Critique', 'Critical'],
+  rFactors: ['ما الذي يؤثر في النسبة', 'Ce qui influence le score', 'What drives the score'],
+  rQs: ['أسئلة التقييم', 'Questions d’évaluation', 'Assessment questions'],
+  rQsHint: ['أجب عن الأسئلة لتصبح النسبة أدق (تُحسب نصفها من إجاباتك)', 'Répondez pour un score plus précis (il compte pour moitié)', 'Answer for a more accurate score (it counts for half)'],
+  rTips: ['نصائح', 'Conseils', 'Tips'],
+  rDisc: ['هذا مؤشر تقديري مبني على أرقامك وإجاباتك، وليس تنبؤاً مؤكداً ولا نصيحة مالية.', 'Indicateur estimatif basé sur vos chiffres et réponses, ni prédiction certaine ni conseil financier.', 'An estimate built from your numbers and answers, not a certain prediction or financial advice.'],
+  rDataOnly: ['محسوبة من الأداء فقط', 'calculé sur la performance seule', 'based on performance only'],
+  rBlend: ['الأداء 50% + إجاباتك 50%', 'performance 50 % + réponses 50 %', 'performance 50% + your answers 50%'],
+  rClose: ['إغلاق', 'Fermer', 'Close'],
+  rf_type: ['طبيعة الاستثمار', 'Nature de l’investissement', 'Investment type'],
+  rf_typeD: ['بعض الأنواع أخطر بطبيعتها', 'certains types sont plus risqués', 'some types are riskier by nature'],
+  rf_loss: ['خسارة في رأس المال', 'Perte en capital', 'Capital loss'],
+  rf_lossD: ['القيمة + العوائد أقل من رأس المال بـ {p}', 'valeur + revenus inférieurs au capital de {p}', 'value + returns below capital by {p}'],
+  rf_trend: ['القيمة تتراجع مؤخراً', 'Valeur en baisse récente', 'Value falling recently'],
+  rf_trendD: ['انخفضت {p} منذ آخر تحديث', 'en baisse de {p} depuis la dernière MAJ', 'down {p} since last update'],
+  rf_noret: ['لا عوائد منذ مدة', 'Pas de revenus depuis longtemps', 'No returns for a while'],
+  rf_noretD: ['آخر عائد منذ {n} يوم', 'dernier revenu il y a {n} j', 'last return {n} days ago'],
+  rf_burn: ['ضخّ أموال متكرر', 'Apports répétés', 'Repeated cash injections'],
+  rf_burnD: ['{n} إضافات رأس مال في 6 أشهر', '{n} apports en 6 mois', '{n} capital top-ups in 6 months'],
+  rf_stale: ['بيانات قديمة', 'Données anciennes', 'Stale data'],
+  rf_staleD: ['لم تُحدَّث القيمة منذ {n} يوم', 'valeur non mise à jour depuis {n} j', 'value not updated for {n} days'],
+  rf_good: ['أداء سنوي قوي', 'Bon rendement annuel', 'Strong annual return'],
+  rf_goodD: ['عائد سنوي {p}', 'rendement annuel {p}', 'annual return {p}'],
+  rf_payback: ['استرجعت رأس مالك', 'Capital récupéré', 'Capital paid back'],
+  rf_paybackD: ['العوائد غطّت رأس المال', 'les revenus couvrent le capital', 'returns cover the capital'],
+  rf_answers: ['إجاباتك على التقييم', 'Vos réponses', 'Your answers'],
+  rf_answersD: ['{n} من 6 أسئلة', '{n} sur 6 questions', '{n} of 6 questions'],
+  rAG: ['جيد', 'Bon', 'Good'], rAM: ['متوسط', 'Moyen', 'So-so'], rAB: ['ضعيف', 'Faible', 'Weak'],
+  rq1: ['هل يوجد طلب حقيقي وزبائن على المنتج أو الخدمة؟', 'Y a-t-il une vraie demande / des clients ?', 'Is there real demand / paying customers?'],
+  rq2: ['ما مدى خبرتك (أو خبرة من يديره) في هذا المجال؟', 'Votre expérience (ou celle du gérant) dans ce domaine ?', 'Your (or the manager’s) experience in this field?'],
+  rq3: ['هل توجد سيولة احتياطية تكفي 6 أشهر من المصاريف؟', 'Réserve de trésorerie pour 6 mois de charges ?', 'Cash reserve to cover 6 months of costs?'],
+  rq4: ['كيف وضع المنافسة؟ (جيد = منافسة ضعيفة)', 'Concurrence ? (bon = faible)', 'Competition? (good = weak competition)'],
+  rq5: ['هل الشريك أو المسيّر موثوق والاتفاق مكتوب؟', 'Associé / gérant fiable et accord écrit ?', 'Partner / manager trustworthy, deal in writing?'],
+  rq6: ['هل توجد خطة واضحة ومحاسبة منتظمة؟', 'Plan clair et comptabilité régulière ?', 'Clear plan and regular bookkeeping?'],
+  rt_loss: ['حدّد حداً أقصى للخسارة تقبله، وإذا وصلته فكّر جدياً في الخروج أو إعادة الهيكلة.', 'Fixez une perte maximale acceptable ; si elle est atteinte, envisagez de sortir ou de restructurer.', 'Set a maximum loss you accept; if reached, seriously consider exiting or restructuring.'],
+  rt_trend: ['ابحث عن سبب التراجع الأخير قبل أن يتحول إلى اتجاه دائم.', 'Identifiez la cause de la baisse récente avant qu’elle ne s’installe.', 'Find the cause of the recent drop before it becomes a trend.'],
+  rt_noret: ['راجع التدفق النقدي: من أين يأتي الدخل ومتى سيصل أول عائد؟', 'Revoyez la trésorerie : d’où viennent les revenus et quand arrivera le premier ?', 'Review cash flow: where does income come from and when will returns arrive?'],
+  rt_burn: ['ضع سقفاً للمبالغ الإضافية التي ستضخّها قبل أن تقرر التوقف.', 'Fixez un plafond aux apports supplémentaires avant de décider d’arrêter.', 'Cap how much more you will inject before deciding to stop.'],
+  rt_stale: ['حدّث القيمة الحالية حتى يكون التقييم دقيقاً.', 'Mettez à jour la valeur pour un score fiable.', 'Update the current value for an accurate score.'],
+  rt_type: ['لا تضع في هذا النوع أكثر مما تتحمل خسارته، ونوّع استثماراتك.', 'N’y mettez pas plus que ce que vous pouvez perdre, et diversifiez.', 'Don’t put in more than you can afford to lose, and diversify.'],
+  rt_q1: ['تحقّق من الطلب: اسأل زبائن محتملين أو جرّب بيعاً صغيراً قبل التوسع.', 'Validez la demande : interrogez des clients ou testez à petite échelle.', 'Validate demand: talk to customers or test small before scaling.'],
+  rt_q2: ['اكتسب الخبرة أو استعن بشخص خبير في المجال.', 'Gagnez en expérience ou entourez-vous d’un expert.', 'Build experience or bring in an expert.'],
+  rt_q3: ['كوّن احتياطياً نقدياً يغطي 6 أشهر من المصاريف.', 'Constituez une réserve couvrant 6 mois de charges.', 'Build a reserve covering 6 months of costs.'],
+  rt_q4: ['ابحث عن ميزة تميّزك عن المنافسين: سعر، جودة، خدمة، أو موقع.', 'Trouvez un avantage : prix, qualité, service ou emplacement.', 'Find an edge: price, quality, service or location.'],
+  rt_q5: ['اكتب اتفاق الشراكة بوضوح (الحصص، الأرباح، الخروج) ووقّعاه.', 'Formalisez l’accord (parts, bénéfices, sortie) par écrit.', 'Put the partnership terms (shares, profits, exit) in writing.'],
+  rt_q6: ['اكتب خطة بسيطة وسجّل المداخيل والمصاريف بانتظام.', 'Rédigez un plan simple et tenez une comptabilité régulière.', 'Write a simple plan and keep regular books.'],
+  rt_ok: ['المؤشرات جيدة. واصل المتابعة وحدّث القيمة كل شهر.', 'Les indicateurs sont bons. Continuez à suivre et MAJ chaque mois.', 'Indicators look good. Keep tracking and update monthly.'],
+};
+['ar', 'fr', 'en'].forEach((L, i) => { for (const k in TXR) T[L][k] = TXR[k][i]; });
+
+const R_BASE = { deposit: 5, gold: 10, estate: 12, shares: 20, other: 22, partner: 25, project: 30, crypto: 38 };
+const R_Q = ['rq1', 'rq2', 'rq3', 'rq4', 'rq5', 'rq6'];
+const rLevel = p => p < 25 ? ['rL1', '#10d9a0'] : p < 45 ? ['rL2', '#e0a106'] : p < 65 ? ['rL3', '#ff6b35'] : ['rL4', '#ef4444'];
+const rPctS = v => '⁦' + wNum(Math.round(v)) + '%⁩';
+
+function iRisk(x) {
+  const c = iCalc(x), f = [], td = today();
+  const add = (k, pts, e, desc) => { if (pts) f.push({ k, pts: Math.round(pts), e, desc }); };
+  add('type', R_BASE[x.itype] ?? 22, ITYPES[x.itype][0], t('rf_typeD'));
+  if (c.roi < 0) add('loss', Math.min(32, -c.roi * 100 * 0.65), '📉', tw('rf_lossD', { p: rPctS(-c.roi * 100) }));
+  const vh = Object.entries(x.vh || {}).sort((a, b) => a[0].localeCompare(b[0]));
+  if (vh.length >= 2) { const a = Number(vh[vh.length - 2][1]) || 0, b = Number(vh[vh.length - 1][1]) || 0; if (a > 0 && b < a) { const d = (a - b) / a * 100; add('trend', Math.min(15, d * 0.8), '↘️', tw('rf_trendD', { p: rPctS(d) })); } }
+  const age = x.date ? wDays(x.date, td) : 0;
+  if (['project', 'partner', 'deposit'].includes(x.itype) && age > 90) {
+    const outs = x.flows.filter(z => z.t === 'out').map(z => z.d).sort(), last = outs.length ? outs[outs.length - 1] : x.date, n = wDays(last, td);
+    if (n > 90) add('noret', n > 365 ? 15 : n > 180 ? 10 : 5, '⏳', tw('rf_noretD', { n }));
+  }
+  const lim = dkey(addDays(new Date(), -183)), ins = x.flows.filter(z => z.t === 'in' && z.d >= lim).length;
+  if (ins >= 2) add('burn', Math.min(14, ins * 4), '🔥', tw('rf_burnD', { n: ins }));
+  const lastUpd = vh.length ? vh[vh.length - 1][0] : x.date; const sd = lastUpd ? wDays(lastUpd, td) : 0;
+  if (sd > 90) add('stale', 5, '🕰️', tw('rf_staleD', { n: sd }));
+  if (c.ann !== null && c.ann > 0.15) add('good', -10, '🚀', tw('rf_goodD', { p: rPctS(c.ann * 100) }));
+  if (c.ret >= c.cap && c.cap > 0) add('payback', -15, '✅', t('rf_paybackD'));
+  const data = Math.max(3, Math.min(95, f.reduce((a, z) => a + z.pts, 0)));
+  const ans = R_Q.map(q => (x.risk || {})[q]).filter(v => v === 0 || v === 1 || v === 2);
+  let score = data, qs = null;
+  if (ans.length) { qs = ans.reduce((a, v) => a + v, 0) / (ans.length * 2) * 100; score = Math.round(data * 0.5 + qs * 0.5); }
+  score = Math.max(2, Math.min(98, Math.round(score)));
+  return { score, data, qs, n: ans.length, f };
+}
+function iPortRisk() {
+  let s = 0, w = 0; IV().filter(x => !x.closed).forEach(x => { const v = iCalc(x).val * wRate(x.cur) || iCalc(x).cap * wRate(x.cur); s += iRisk(x).score * v; w += v; });
+  return w ? Math.round(s / w) : null;
+}
+function iRiskStrip(x, i) {
+  if (x.closed) return '';
+  const r = iRisk(x), [lv, col] = rLevel(r.score);
+  return `<div class="irisk ${r.score >= 65 ? 'hi' : ''}" style="--rc:${col};--i:${i}" onclick="iRiskOpen('${x.id}')" role="button" tabindex="0" title="${t('rAnalyze')}"><div class="tp"><span>⚠️ ${t('rTitle')}</span><span style="display:flex;gap:8px;align-items:center"><span class="lv">${t(lv)}</span><b class="num">${rPctS(r.score)}</b></span></div><div class="rbar" dir="ltr"><i style="--p:${r.score}%"></i></div></div>`;
+}
+function rGauge(p, col) {
+  const ang = -90 + p * 1.8, arc = (a0, a1, c) => { const r = 96, P = a => [120 + r * Math.cos((a - 180) * Math.PI / 180), 120 + r * Math.sin((a - 180) * Math.PI / 180)], [x0, y0] = P(a0), [x1, y1] = P(a1); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${c}" stroke-width="18" fill="none" stroke-linecap="butt"/>`; };
+  return `<div class="rgauge" style="--rc:${col}"><svg viewBox="0 0 240 140" direction="ltr">${arc(0, 45, '#10d9a0')}${arc(45, 81, '#ffd166')}${arc(81, 117, '#ff6b35')}${arc(117, 180, '#ef4444')}
+    <g class="needle" style="--a:${ang}deg"><path d="M120 120 L116 118 L120 34 L124 118 Z" fill="var(--text)"/></g><circle cx="120" cy="120" r="10" fill="var(--text)"/><circle cx="120" cy="120" r="4" fill="${col}"/></svg>
+    <div class="val"><b class="num">${rPctS(p)}</b><span>${t(rLevel(p)[0])}</span></div></div>`;
+}
+function iRiskBody(x) {
+  const r = iRisk(x), [, col] = rLevel(r.score), ans = x.risk || {};
+  const facs = r.f.slice().sort((a, b) => b.pts - a.pts);
+  if (r.n) facs.push({ k: 'answers', pts: null, e: '📝', desc: tw('rf_answersD', { n: r.n }), qs: r.qs });
+  const facH = facs.map((z, i) => { const neg = z.pts < 0, pc = z.pts === null ? rPctS(z.qs) : (neg ? '−' : '+') + Math.abs(z.pts); return `<div class="f" style="--i:${i}"><span class="e">${z.e}</span><div style="min-width:0"><div class="n">${t('rf_' + z.k)}</div><div class="d">${z.desc}</div></div><span class="p num" style="color:${neg ? 'var(--green)' : z.pts === null ? rLevel(z.qs)[1] : 'var(--pink)'}">⁦${pc}⁩</span></div>`; }).join('');
+  const tips = [];
+  ['loss', 'trend', 'noret', 'burn', 'stale'].forEach(k => { if (r.f.some(z => z.k === k)) tips.push(t('rt_' + k)); });
+  R_Q.forEach((q, i) => { if (ans[q] === 2) tips.push(t('rt_q' + (i + 1))); });
+  if ((R_BASE[x.itype] ?? 0) >= 30 && tips.length < 4) tips.push(t('rt_type'));
+  if (!tips.length) tips.push(t('rt_ok'));
+  const qH = R_Q.map(q => `<div class="q"><span>${t(q)}</span><div class="seg">${[[0, 'g', 'rAG'], [1, 'm', 'rAM'], [2, 'b', 'rAB']].map(([v, cl, l]) => `<button type="button" class="${cl} ${ans[q] === v ? 'on' : ''}" onclick="iRiskAns('${x.id}','${q}',${v})">${t(l)}</button>`).join('')}</div></div>`).join('');
+  return `<h3>⚠️ ${t('rAnalyze')} — ${esc(x.name)}</h3>${rGauge(r.score, col)}<div class="rnote">${r.n ? t('rBlend') : t('rDataOnly')}</div>
+    <div class="rh">${t('rFactors')}</div><div class="rfac">${facH}</div>
+    <div class="rh">💡 ${t('rTips')}</div><div class="rtips">${tips.slice(0, 5).map((s, i) => `<div style="--i:${i}">${s}</div>`).join('')}</div>
+    <div class="rh">📝 ${t('rQs')}</div><div class="rnote" style="text-align:start;margin:-4px 0 10px">${t('rQsHint')}</div><div class="rq">${qH}</div>
+    <div class="rdisc">${t('rDisc')}</div><div class="modal-actions"><button type="button" class="btn btn-primary" onclick="closeModal();animNext=true;render()">${t('rClose')}</button></div>`;
+}
+function iRiskOpen(id) {
+  const x = IV().find(i => i.id === id); if (!x) return;
+  $('modalRoot').innerHTML = `<div class="overlay" id="ov"><div class="modal rmodal" role="dialog" aria-modal="true" id="rmod">${iRiskBody(x)}</div></div>`;
+  $('ov').onmousedown = e => { if (e.target.id === 'ov') { closeModal(); animNext = true; render(); } };
+}
+function iRiskAns(id, q, v) {
+  const x = IV().find(i => i.id === id); if (!x) return;
+  if (!x.risk || typeof x.risk !== 'object') x.risk = {};
+  if (x.risk[q] === v) delete x.risk[q]; else x.risk[q] = v;
+  save();
+  const m = $('rmod'); if (m) { const st = m.scrollTop; m.innerHTML = iRiskBody(x); m.scrollTop = st; }
 }
 </script>
 <script>
