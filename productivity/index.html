@@ -4106,6 +4106,10 @@ const TXW = {
   wInCash: ['{p}% من ثروتك نقود في المنزل', '{p}% de votre patrimoine est en liquide', '{p}% of your net worth is cash at home'],
   wInFx: ['{p}% من ثروتك بالعملة الصعبة', '{p}% de votre patrimoine est en devises', '{p}% of your net worth is in foreign currency'],
   wInLent: ['أموالك عند الناس تعادل {p}% من ثروتك', 'Vos prêts équivalent à {p}% de votre patrimoine', 'Your loans equal {p}% of your net worth'],
+  wInvT: ['استثماراتي', 'Mes investissements', 'My investments'],
+  wNotCounted: ['غير محسوبة في الثروة', 'hors patrimoine', 'not counted in net worth'],
+  wAddInv: ['إضافة استثمار', 'Ajouter un investissement', 'Add investment'],
+  wInvOut: ['استثمارات (غير محسوبة)', 'Investi (non compté)', 'Invested (not counted)'],
   wLentOut: ['عند الناس (غير محسوبة)', 'Prêté (non compté)', 'Lent out (not counted)'],
   wInLate: ['{n} قرض تجاوز موعد استرجاعه', '{n} prêt(s) en retard', '{n} loan(s) past due'],
   wInDebt: ['ديونك = {p}% من أصولك', 'Vos dettes = {p}% de vos avoirs', 'Your debts = {p}% of your assets'],
@@ -4146,10 +4150,11 @@ const wRem = x => Math.max(0, (Number(x.amount) || 0) - (Number(x.paid) || 0));
 const wNative = x => W_LOAN(x.kind) ? wRem(x) : (Number(x.amount) || 0);
 const wVal = x => toD(wNative(x), x.cur);
 function wTotals() {
-  const o = { assets: 0, liquid: 0, cash: 0, fx: 0, lent: 0, debt: 0, net: 0, late: 0 }, td = today();
+  const o = { assets: 0, liquid: 0, cash: 0, fx: 0, lent: 0, inv: 0, debt: 0, net: 0, late: 0 }, td = today();
   W().items.forEach(x => {
     const v = wVal(x);
     if (x.kind === 'debt') { o.debt += v; return; }
+    if (x.kind === 'invest') { o.inv += v; return; }   /* الاستثمارات لا تدخل في الثروة */
     if (x.kind === 'lent') { o.lent += v; if (v > 0 && x.due && x.due < td) o.late++; return; }   /* القروض لا تدخل في الثروة حتى تُسترجع */
     o.assets += v;
     if (W_LIQ.includes(x.kind)) o.liquid += v;
@@ -4243,7 +4248,7 @@ PAGES.wealth = function () {
   const rates = `<div class="w-rates"><span style="font-size:12px;font-weight:800;color:var(--faint)">💱 ${t('wRates')}</span>${usedCurs.map(c => `<button class="w-rate num" onclick="wRates()">1 ${W_SYM[c]} = <b>${wNum(wRate(c), 2)}</b> DZD</button>`).join('')}</div>`;
   if (!items.length) {
     return `<div class="wpage ${wHide ? 'w-hidden' : ''}"><section class="w-hero"><div class="hero-bg"></div><div style="min-width:0"><div class="w-eyebrow"><i></i>${t('wealth')}</div><div class="w-big num">${wMoney(0)}</div><div class="page-sub">${t('wSub')}</div><div class="actions" style="margin-top:18px">${actions}</div></div><div class="w-art">${wArt()}</div></section>${rates}
-      <section class="card w-empty"><div class="big">💰</div><h3>${t('wEmptyT')}</h3><p>${t('wEmptyP')}</p><div class="w-quick">${['bank', 'post', 'fx', 'cash', 'gold', 'lent'].map((k, i) => `<button style="--i:${i}" onclick="wForm(null,'${k}')">${WK[k][0]} ${t('wk_' + k)}</button>`).join('')}</div></section></div>`;
+      <section class="card w-empty"><div class="big">💰</div><h3>${t('wEmptyT')}</h3><p>${t('wEmptyP')}</p><div class="w-quick">${['bank', 'post', 'fx', 'cash', 'gold', 'invest', 'lent'].map((k, i) => `<button style="--i:${i}" onclick="wForm(null,'${k}')">${WK[k][0]} ${t('wk_' + k)}</button>`).join('')}</div></section></div>`;
   }
   /* تغيّر آخر 30 يوماً */
   const ago = dkey(addDays(new Date(), -30)), past = Object.entries(w.hist).filter(([k]) => k <= ago).sort((a, b) => b[0].localeCompare(a[0]))[0] || Object.entries(w.hist).sort((a, b) => a[0].localeCompare(b[0]))[0];
@@ -4251,7 +4256,7 @@ PAGES.wealth = function () {
   const eq = [['EUR', '€'], ['USD', '$']].map(([c]) => `<span class="num">≈ ${wm(wMoney(tot.net / wRate(c), c))}</span>`).join('');
   const heroHtml = `<section class="w-hero"><div class="hero-bg"></div><div style="min-width:0"><div class="w-eyebrow"><i></i>${t('wNet')}</div>
     <div class="w-big num ${tot.net < 0 ? 'neg' : ''}">${wCount(Math.round(tot.net), 'm')}</div><div class="page-sub">${t('wSub')}</div>
-    <div class="w-eq">${eq}${delta ? `<span class="num ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'} ${wm(wCompact(Math.abs(delta)))} ${t('wThisMonth')}</span>` : ''}${tot.lent ? `<span class="num" style="color:var(--purple)">🤝 ${t('wLentOut')}: ${wm(wCompact(tot.lent))}</span>` : ''}${tot.debt ? `<span class="num down">${t('wDebt')}: ${wm(wCompact(tot.debt))}</span>` : ''}</div>
+    <div class="w-eq">${eq}${delta ? `<span class="num ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'} ${wm(wCompact(Math.abs(delta)))} ${t('wThisMonth')}</span>` : ''}${tot.inv ? `<span class="num" style="color:var(--pink)">📈 ${t('wInvOut')}: ${wm(wCompact(tot.inv))}</span>` : ''}${tot.lent ? `<span class="num" style="color:var(--purple)">🤝 ${t('wLentOut')}: ${wm(wCompact(tot.lent))}</span>` : ''}${tot.debt ? `<span class="num down">${t('wDebt')}: ${wm(wCompact(tot.debt))}</span>` : ''}</div>
     <div class="actions" style="margin-top:18px">${actions}</div></div><div class="w-art">${wArt()}</div></section>`;
   const pc = v => tot.net > 0 ? Math.round(v / tot.net * 100) : 0;
   const k4 = (lbl, v, sub, col, emo, i) => `<section class="card w-kpi" style="--i:${i}"><div class="fkpi"><div style="min-width:0"><div class="card-title">${lbl}</div><div class="kpi num" style="color:${col}">${wCount(Math.round(v))}</div><div class="kpi-label">${sub}</div></div><div class="fi" style="background:color-mix(in srgb, ${col} 16%, transparent);font-size:19px">${emo}</div></div><div class="bar" style="margin-top:12px"><div style="width:${Math.min(100, pc(v))}%;background:${col}"></div></div></section>`;
@@ -4265,7 +4270,7 @@ PAGES.wealth = function () {
   if (tot.debt && tot.assets) ins.push(['🧾', tw('wInDebt', { p: Math.round(tot.debt / tot.assets * 100) }), 'var(--pink)']);
   const insHtml = ins.length ? `<div class="w-ins">${ins.map(([e, s, c], i) => `<span style="--c:${c};--i:${i}">${e} ${esc(s)}</span>`).join('')}</div>` : '';
   /* التوزيع */
-  const assetsList = items.filter(x => !W_LOAN(x.kind));
+  const assetsList = items.filter(x => !W_LOAN(x.kind) && x.kind !== 'invest');
   let rows;
   if (wView === 'cur') { const m = new Map(); assetsList.forEach(x => m.set(x.cur, (m.get(x.cur) || 0) + wVal(x))); const cc = { DZD: '#10d9a0', EUR: '#4a9eff', USD: '#22c55e', GBP: '#9b6dff', CAD: '#ff6b35', SAR: '#2dd4bf', AED: '#ffd166', TRY: '#ff6b9d' }; rows = [...m].map(([c, v]) => ({ n: c, v, c: cc[c] || '#94a3b8', e: W_SYM[c] !== c ? W_SYM[c] : '' })); }
   else { const m = new Map(); assetsList.forEach(x => m.set(x.kind, (m.get(x.kind) || 0) + wVal(x))); rows = [...m].map(([k, v]) => ({ n: t('wk_' + k), v, c: WK[k][1], e: WK[k][0] })); }
@@ -4273,8 +4278,9 @@ PAGES.wealth = function () {
   const seg = `<div class="seg">${[['kind', 'vKind'], ['cur', 'vCur']].map(([v, l]) => `<button class="${wView === v ? 'on' : ''}" onclick="wSetView('${v}')">${t(l)}</button>`).join('')}</div>`;
   const charts = `<div class="grid g21">${card('📈 ' + t('wHist'), wChart(tot.net))}${card(t('wByKind'), rows.length ? wDonut(rows, tot.assets, t(wView === 'cur' ? 'wCur' : 'wKind')) : `<div class="empty">—</div>`, seg)}</div>`;
   /* المحافظ */
-  const wal = items.filter(x => !W_LOAN(x.kind)).sort((a, b) => wVal(b) - wVal(a));
-  const wallets = `<div class="w-sec"><h2>💳 ${t('wAccounts')} <small class="num">${wal.length} ${t('wItems')}</small></h2></div><div class="wallets">${wal.map((x, i) => wWallet(x, i, tot.assets)).join('')}<button class="wadd" style="--i:${wal.length}" onclick="wForm(null,'bank')"><div><b>+</b>${t('wAdd')}</div></button></div>`;
+  const wal = items.filter(x => !W_LOAN(x.kind) && x.kind !== 'invest').sort((a, b) => wVal(b) - wVal(a)), invs = items.filter(x => x.kind === 'invest').sort((a, b) => wVal(b) - wVal(a));
+  const wallets = `<div class="w-sec"><h2>💳 ${t('wAccounts')} <small class="num">${wal.length} ${t('wItems')}</small></h2></div><div class="wallets">${wal.map((x, i) => wWallet(x, i, tot.assets)).join('')}<button class="wadd" style="--i:${wal.length}" onclick="wForm(null,'bank')"><div><b>+</b>${t('wAdd')}</div></button></div>`
+    + `<div class="w-sec"><h2>📈 ${t('wInvT')} <small class="num">${wm(wCompact(tot.inv))} · ${t('wNotCounted')}</small></h2></div><div class="wallets">${invs.map((x, i) => wWallet(x, i, tot.inv)).join('')}<button class="wadd" style="--i:${invs.length}" onclick="wForm(null,'invest')"><div><b>+</b>${t('wAddInv')}</div></button></div>`;
   /* القروض والديون */
   const srt = a => a.sort((x, y) => (wRem(y) > 0) - (wRem(x) > 0) || (x.due || '9999').localeCompare(y.due || '9999'));
   const lent = srt(items.filter(x => x.kind === 'lent')), debts = srt(items.filter(x => x.kind === 'debt'));
