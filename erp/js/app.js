@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { DICT } from './i18n.js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=0.2.0';
+import { DICT } from './i18n.js?v=0.2.0';
+import { install as installFinance } from './finance.js?v=0.2.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const $ = id => document.getElementById(id);
@@ -55,7 +56,7 @@ const IC = {
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   logout: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 17l-5-5 5-5 M5 12h11', menu: 'M4 6h16 M4 12h16 M4 18h16',
-  x: 'M6 6l12 12 M18 6L6 18', plus: 'M12 5v14 M5 12h14',
+  x: 'M6 6l12 12 M18 6L6 18', plus: 'M12 5v14 M5 12h14', next: 'M9 6l6 6-6 6', prev: 'M15 6l-6 6 6 6',
 };
 const ic = (k, s = 19) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[k] || ''}"/></svg>`;
 
@@ -180,17 +181,18 @@ async function logout() { await sb.auth.signOut(); S.user = S.profile = null; S.
 
 /* ───────── navigation ───────── */
 const MGR = ['manager', 'deputy'];
+const FINR = ['manager', 'deputy', 'accountant', 'customer_service'];
 const NAV = [
   ['nMain', [['dashboard']]],
-  ['nFin', [['cash', 0, 1], ['income', 0, 1], ['expense', 0, 1], ['closing', 0, 1]]],
+  ['nFin', [['cash', FINR], ['income', FINR], ['expense', FINR], ['closing', FINR]]],
   ['nTeam', [['employees', 0, 1], ['attendance', 0, 1]]],
-  ['nClients', [['clients', 0, 1], ['debts', 0, 1]]],
+  ['nClients', [['clients', FINR], ['debts', 0, 1]]],
   ['nReports', [['parcels', 0, 1], ['finreports', 0, 1]]],
   ['nSystem', [['users', MGR], ['offices', ['__admin']], ['audit', ['manager']], ['settings']]],
 ];
 const allowed = roles => !roles || (roles[0] === '__admin' ? isAdmin() : can(roles));
 function go(p) { location.hash = '#/' + p; }
-window.addEventListener('hashchange', () => { if (S.profile?.status === 'active' && S.offices.length) { S.page = location.hash.slice(2) || 'dashboard'; $('sidebar')?.classList.remove('open'); render(); window.scrollTo(0, 0); } });
+window.addEventListener('hashchange', () => { if (S.profile?.status === 'active' && S.offices.length) { S.page = location.hash.slice(2).split('?')[0] || 'dashboard'; $('sidebar')?.classList.remove('open'); render(); window.scrollTo(0, 0); } });
 function setOffice(id) { S.officeId = id; ls.set('erp_office', id); render(); }
 
 function sidebar() {
@@ -250,9 +252,10 @@ const PAGES = {
       showTeam ? officeTeam(S.officeId) : Promise.resolve([]),
       isAdmin() ? sb.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending').then(r => r.count || 0) : Promise.resolve(0),
     ]);
-    const kpi = (lbl, val, hint, col) => `<div class="card kpi"><span class="lbl"><i style="background:${col}"></i>${esc(lbl)}</span><span class="val">${val}</span><span class="hint">${esc(hint)}</span></div>`;
+    const kpi = (lbl, val, hint, col) => `<div class="card kpi"><span class="lbl"><i style="background:${col}"></i>${esc(lbl)}</span><span class="val">${val}</span><span class="hint">${hint}</span></div>`;
     const dash = '<span class="num muted">—</span>';
-    const stepIdx = 1;
+    const fin = await H.financeDashboard().catch(() => null);
+    const stepIdx = 2;
     const steps = [1, 2, 3, 4, 5, 6].map(n => `<li class="${n < stepIdx + 1 ? (n === stepIdx ? 'now' : 'done') : ''}"><span class="dot">${n}</span><div><b>${t('s' + n)}</b><small>${t('s' + n + 'd')}</small></div></li>`).join('');
     return `
       <div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
@@ -261,11 +264,13 @@ const PAGES = {
         <div class="muted">${t('myRole')}: ${roleBadge(myRole())}</div></div>
       </div>
       <section class="grid g4" aria-label="KPI">
-        ${kpi(t('todayIncome'), dash, t('finSoon'), 'var(--green)')}
-        ${kpi(t('todayExpense'), dash, t('finSoon'), 'var(--red)')}
-        ${kpi(t('netCash'), dash, t('finSoon'), 'var(--yellow)')}
-        ${showTeam ? kpi(t('teamCount'), `<span class="num">${team.filter(m => m.active).length}</span>`, office()?.name || '', 'var(--blue)') : kpi(t('delivered'), dash, t('s5d'), 'var(--blue)')}
+        ${fin ? `${kpi(t('todayIncome'), fin.money(fin.s.total_in), `<a href="#/cash">${t('cash')}</a>`, 'var(--green)')}
+        ${kpi(t('todayExpense'), fin.money(fin.s.total_out), `<a href="#/cash">${t('cash')}</a>`, 'var(--red)')}
+        ${kpi(t('expected'), fin.money(fin.s.expected), fin.s.status === 'closed' ? `<span class="badge red">${t('closedDay')}</span>` : `<span class="badge green">${t('openDay')}</span>`, 'var(--yellow)')}
+        ${kpi(t('delivered'), `<span class="num">${fin.kindParcels('collect_delivered')}</span>`, t('fromWorkersToday'), 'var(--blue)')}` :
+        `${kpi(t('myRole'), roleBadge(myRole()), esc(office()?.name || ''), 'var(--accent)')}${showTeam ? kpi(t('teamCount'), `<span class="num">${team.filter(m => m.active).length}</span>`, esc(office()?.name || ''), 'var(--blue)') : ''}`}
       </section>
+      ${fin ? fin.chart : ''}
       <section class="grid g2">
         <div class="card"><h2>${t('roadmap')}</h2><ol class="steps">${steps}</ol></div>
         ${showTeam ? `<div class="card"><h2>${t('team')}${isAdmin() && pending ? `<a class="badge yellow" href="#/users">${t('pendingCount')}: <span class="num">${pending}</span></a>` : ''}</h2>
@@ -408,5 +413,7 @@ const App = window.App = {
   },
 };
 
+const H = { sb, S, t, esc, ic, must, modal, toast, fail, render, can, isAdmin, office, fmtDate, PAGES, App, $ };
+installFinance(H);
 applyChrome();
 boot();
