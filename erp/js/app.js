@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=0.2.0';
-import { DICT } from './i18n.js?v=0.2.0';
-import { install as installFinance } from './finance.js?v=0.2.0';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=0.2.1';
+import { DICT } from './i18n.js?v=0.2.1';
+import { install as installFinance } from './finance.js?v=0.2.1';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const $ = id => document.getElementById(id);
@@ -47,7 +47,8 @@ const IC = {
   income: 'M12 4v14 M6 12l6 6 6-6', expense: 'M12 20V6 M6 12l6-6 6 6', closing: 'M5 12l5 5 9-10',
   employees: 'M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1 M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M21 20v-1a4 4 0 0 0-3-3.9',
   attendance: 'M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
-  clients: 'M3 8h18v12H3z M9 8V5h6v3',
+  clients: 'M3 8h18v12H3z M9 8V5h6v3', customers: 'M3 8h18v12H3z M9 8V5h6v3',
+  workers: 'M3 7h11v9H3z M14 10h4l3 3v3h-7 M7 19.5a1.5 1.5 0 1 0 0-.01 M17 19.5a1.5 1.5 0 1 0 0-.01',
   debts: 'M12 8v5 M12 16.5v.5 M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
   parcels: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10', finreports: 'M5 20V10 M12 20V4 M19 20v-7',
   users: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', offices: 'M4 21V5l8-3 8 3v16 M9 21v-5h6v5 M8 9h.01 M12 9h.01 M16 9h.01 M8 13h.01 M12 13h.01 M16 13h.01',
@@ -185,8 +186,8 @@ const FINR = ['manager', 'deputy', 'accountant', 'customer_service'];
 const NAV = [
   ['nMain', [['dashboard']]],
   ['nFin', [['cash', FINR], ['income', FINR], ['expense', FINR], ['closing', FINR]]],
-  ['nTeam', [['employees', 0, 1], ['attendance', 0, 1]]],
-  ['nClients', [['clients', FINR], ['debts', 0, 1]]],
+  ['nTeam', [['workers', FINR], ['employees', 0, 1], ['attendance', 0, 1]]],
+  ['nClients', [['customers', FINR], ['debts', 0, 1]]],
   ['nReports', [['parcels', 0, 1], ['finreports', 0, 1]]],
   ['nSystem', [['users', MGR], ['offices', ['__admin']], ['audit', ['manager']], ['settings']]],
 ];

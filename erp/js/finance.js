@@ -33,7 +33,7 @@ export function install(H) {
   }
   async function loadCats() {
     if (S._cats && S._catsOffice === S.officeId) return S._cats;
-    S._cats = must(await sb.from('expense_categories').select('*').or(`office_id.is.null,office_id.eq.${S.officeId}`).eq('active', true).order('name'));
+    S._cats = must(await sb.from('expense_categories').select('*').or(`office_id.is.null,office_id.eq.${S.officeId}`).eq('active', true).order('sort').order('name'));
     S._catsOffice = S.officeId; return S._cats;
   }
   const contactName = id => esc(S._contacts?.find(c => c.id === id)?.name || '—');
@@ -57,7 +57,7 @@ export function install(H) {
   const contactPicker = (kind, label) => {
     const list = (S._contacts || []).filter(c => c.kind === kind && c.active);
     return `<div class="field"><label for="fContact">${label}</label>
-      <select class="input" name="contact" id="fContact"><option value="">${t('selectOne')}</option>${list.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+      <select class="input" name="contact" id="fContact"><option value="">${t('selectOne')}</option>${list.map(c => `<option value="${c.id}">${esc(c.name)}${c.business_name ? ' — ' + esc(c.business_name) : ''}${c.phone ? ' · ' + esc(c.phone) : ''}</option>`).join('')}</select></div>
       <div class="field"><label for="fNew">${t('newName')}</label><input class="input" name="newName" id="fNew" autocomplete="off"></div>`;
   };
   async function resolveContact(fd, kind) {
@@ -125,9 +125,12 @@ export function install(H) {
     },
     async expense(day) {
       const cats = await loadCats();
-      modal(t('addExpense'), `<div class="field"><label for="fCat">${t('category')}</label><select class="input" name="cat" id="fCat" required><option value="">${t('selectOne')}</option>${cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
-        <div class="grid2">${amountField()}${dayField(day)}</div>` + noteField(),
+      const pre = params().get('cat') || '';
+      modal(t('newExpense'), `<fieldset class="chips"><legend>${t('category')}</legend>${cats.map((c, i) => `<label class="chip"><input type="radio" name="cat" value="${c.id}" ${(pre ? c.id === pre : i === 0) ? 'checked' : ''} required><span>${esc(c.name)}</span></label>`).join('')}</fieldset>
+        <div class="grid2">${amountField()}${dayField(day || dzToday())}</div>
+        <div class="field"><label for="fNote">${t('expenseNote')}</label><textarea class="input" name="note" id="fNote" rows="3" required placeholder="${t('expenseNoteHint')}"></textarea></div>`,
         async fd => {
+          if (!(fd.get('note') || '').trim()) throw new Error(t('expenseNoteHint'));
           must(await sb.from('cash_movements').insert({ ...base(fd, 'expense'), amount: posAmount(fd.get('amount')), category_id: fd.get('cat') }));
           done();
         });
@@ -169,19 +172,66 @@ export function install(H) {
       try { must(await sb.rpc('reopen_cash_day', { p_office: S.officeId, p_day: day })); toast(t('saved')); render(); } catch (e) { fail(e); }
     },
     filterRange(page) { location.hash = `#/${page}?from=${$('rFrom').value}&to=${$('rTo').value}`; },
-    contactsTab(k) { location.hash = '#/clients?k=' + k; },
     editContact(id, kind) {
       const c = id ? S._contacts.find(x => x.id === id) : { kind, active: true };
-      modal(id ? `${t('edit')} · ${c.name}` : t(kind === 'worker' ? 'addWorker' : 'addMerchant'),
-        `<div class="field"><label for="cName">${t('name')}</label><input class="input" name="name" id="cName" value="${esc(c.name)}" required></div>
+      const isM = c.kind === 'merchant';
+      modal(id ? `${t('edit')} · ${c.name}` : t(isM ? 'addMerchant' : 'addWorker'),
+        `<div class="grid2"><div class="field"><label for="cName">${t(isM ? 'customerName' : 'name')}</label><input class="input" name="name" id="cName" value="${esc(c.name)}" required></div>
+         ${isM ? `<div class="field"><label for="cBiz">${t('businessName')}</label><input class="input" name="business_name" id="cBiz" value="${esc(c.business_name)}" placeholder="${t('optional')}"></div>` : ''}
          <div class="field"><label for="cPhone">${t('phone')}</label><input class="input num" name="phone" id="cPhone" type="tel" value="${esc(c.phone)}"></div>
+         ${isM ? `<div class="field"><label for="cPhone2">${t('phone2')}</label><input class="input num" name="phone2" id="cPhone2" type="tel" value="${esc(c.phone2)}" placeholder="${t('optional')}"></div>
+         <div class="field"><label for="cWil">${t('wilaya')}</label><select class="input" name="wilaya" id="cWil"><option value="">${t('selectOne')}</option>${WILAYAS.map((w, i) => `<option value="${esc(w)}" ${c.wilaya === w ? 'selected' : ''}>${String(i + 1).padStart(2, '0')} · ${esc(w)}</option>`).join('')}</select></div>
+         <div class="field"><label for="cAddr">${t('address')}</label><input class="input" name="address" id="cAddr" value="${esc(c.address)}"></div>` : ''}</div>
          <div class="field"><label for="cNotes">${t('note')}</label><input class="input" name="notes" id="cNotes" value="${esc(c.notes)}"></div>
          ${id ? `<div class="field"><label for="cAct">${t('status')}</label><select class="input" name="active" id="cAct"><option value="1" ${c.active ? 'selected' : ''}>${t('active')}</option><option value="0" ${c.active ? '' : 'selected'}>${t('inactive')}</option></select></div>` : ''}`,
         async fd => {
-          const row = { name: fd.get('name').trim(), phone: fd.get('phone').trim() || null, notes: fd.get('notes').trim() || null };
+          const g = k => (fd.get(k) || '').trim() || null;
+          const row = { name: g('name'), phone: g('phone'), notes: g('notes') };
+          if (isM) Object.assign(row, { business_name: g('business_name'), phone2: g('phone2'), wilaya: g('wilaya'), address: g('address') });
+          const norm = v => (v || '').replace(/\D/g, '');
+          const dup = row.phone && S._contacts.find(x => x.id !== id && x.kind === c.kind && norm(x.phone) === norm(row.phone));
+          if (dup) throw new Error(`${t('dupPhone')}: ${dup.name}`);
           if (id) { row.active = fd.get('active') === '1'; must(await sb.from('contacts').update(row).eq('id', id)); }
           else must(await sb.from('contacts').insert({ ...row, office_id: S.officeId, kind: c.kind }));
           await loadContacts(true); render();
+        });
+    },
+    bulkContacts(kind) {
+      modal(t('bulkAdd'), `<p class="muted" style="margin-top:-6px">${t('bulkHelp')}</p>
+        <div class="field"><label for="bLines">${t(kind === 'merchant' ? 'merchants' : 'workers')}</label><textarea class="input" name="lines" id="bLines" rows="9" required placeholder="${t('bulkExample')}"></textarea></div>`,
+        async fd => {
+          await loadContacts(true);
+          const norm = v => (v || '').replace(/\D/g, '');
+          const seen = new Set(S._contacts.filter(c => c.kind === kind).map(c => c.name.trim() + '|' + norm(c.phone)));
+          const rows = [];
+          for (const line of fd.get('lines').split(/\r?\n/)) {
+            const parts = line.split(/[\t,;،]+/).map(x => x.trim()).filter(Boolean);
+            if (!parts.length) continue;
+            const phone = parts.find(x => /^[+\d][\d\s.-]{5,}$/.test(x)) || null;
+            const name = parts.filter(x => x !== phone)[0]; if (!name) continue;
+            const key = name + '|' + norm(phone); if (seen.has(key)) continue; seen.add(key);
+            rows.push({ office_id: S.officeId, kind, name, phone, business_name: kind === 'merchant' ? parts.filter(x => x !== phone)[1] || null : null });
+          }
+          if (!rows.length) throw new Error(t('bulkNone'));
+          must(await sb.from('contacts').insert(rows));
+          toast(`${t('added')}: ${rows.length}`);
+          await loadContacts(true); render();
+        }, t('add'));
+    },
+    filterRows(q) {
+      q = q.trim().toLowerCase();
+      document.querySelectorAll('[data-search]').forEach(tr => { tr.style.display = !q || tr.dataset.search.includes(q) ? '' : 'none'; });
+    },
+    async editCat(id) {
+      const c = id ? S._allCats.find(x => x.id === id) : { active: true };
+      modal(id ? `${t('edit')} · ${c.name}` : t('addCategory'),
+        `<div class="field"><label for="kName">${t('name')}</label><input class="input" name="name" id="kName" value="${esc(c.name)}" required></div>
+         ${id ? `<div class="field"><label for="kAct">${t('status')}</label><select class="input" name="active" id="kAct"><option value="1" ${c.active ? 'selected' : ''}>${t('active')}</option><option value="0" ${c.active ? '' : 'selected'}>${t('inactive')}</option></select></div>` : ''}`,
+        async fd => {
+          const name = fd.get('name').trim();
+          if (id) must(await sb.from('expense_categories').update({ name, active: fd.get('active') === '1' }).eq('id', id));
+          else must(await sb.from('expense_categories').insert({ name, office_id: isAdmin() ? null : S.officeId, sort: 50 }));
+          S._cats = null; render();
         });
     },
   });
@@ -279,22 +329,80 @@ export function install(H) {
         </tbody></table></div>` : `<div class="empty">${t('noClosings')}</div>`}</div>`;
     },
 
-    async clients() {
-      const k = params().get('k') === 'merchant' ? 'merchant' : 'worker';
-      const list = (await loadContacts(true)).filter(c => c.kind === k);
-      const from = monthStart(), to = dzToday();
-      const moves = must(await sb.from('cash_movements').select('contact_id, kind, amount, parcels').eq('office_id', S.officeId).gte('day', from).lte('day', to).not('contact_id', 'is', null));
-      const agg = id => moves.filter(m => m.contact_id === id).reduce((a, m) => (a.amount += num(m.amount), a.parcels += num(m.parcels), a), { amount: 0, parcels: 0 });
-      const canEdit = can(EDITORS);
-      return `<div class="tabs" role="tablist">${['worker', 'merchant'].map(x => `<button role="tab" aria-selected="${x === k}" class="${x === k ? 'on' : ''}" onclick="App.contactsTab('${x}')">${t(x + 's')}</button>`).join('')}</div>
-        <div class="card"><h2>${t(k + 's')} <button class="btn btn-sm btn-primary" onclick="App.editContact(null,'${k}')">${ic('plus', 15)}${t(k === 'worker' ? 'addWorker' : 'addMerchant')}</button></h2>
-        ${list.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>${t('name')}</th><th>${t('phone')}</th><th>${t('parcelsCount')} · ${t('thisMonth')}</th><th>${t(k === 'worker' ? 'collectedMonth' : 'paidMonth')}</th><th>${t('status')}</th><th></th></tr></thead><tbody>
-          ${list.map(c => { const a = agg(c.id); return `<tr><td><b>${esc(c.name)}</b>${c.notes ? `<small class="muted" style="display:block">${esc(c.notes)}</small>` : ''}</td><td class="num">${esc(c.phone || '—')}</td>
-            <td class="num">${a.parcels}</td><td><b>${money(a.amount)}</b></td><td><span class="badge ${c.active ? 'green' : 'red'}">${t(c.active ? 'active' : 'inactive')}</span></td>
-            <td><div class="row-actions">${canEdit ? `<button class="btn btn-sm" onclick="App.editContact('${c.id}')">${t('edit')}</button>` : ''}</div></td></tr>`; }).join('')}
-          </tbody></table></div>` : `<div class="empty">${t('noData')}</div>`}</div>`;
+    async workers() { return contactsPage('worker'); },
+    async customers() { return contactsPage('merchant'); },
+
+    async expense() {
+      const p = params(), from = p.get('from') || monthStart(), to = p.get('to') || dzToday(), cat = p.get('cat') || '';
+      const canManage = isAdmin() || can(['manager', 'accountant']);
+      let q = sb.from('cash_movements').select('*').eq('office_id', S.officeId).eq('kind', 'expense').gte('day', from).lte('day', to);
+      if (cat) q = q.eq('category_id', cat);
+      const [moves, allCats, closed] = await Promise.all([
+        q.order('day', { ascending: false }).order('created_at', { ascending: false }).then(must),
+        sb.from('expense_categories').select('*').or(`office_id.is.null,office_id.eq.${S.officeId}`).order('sort').order('name').then(must),
+        sb.from('cash_days').select('day').eq('office_id', S.officeId).eq('status', 'closed').gte('day', from).lte('day', to).then(must)]);
+      S._allCats = allCats; S._cats = allCats.filter(c => c.active); S._catsOffice = S.officeId; S._moves = moves;
+      const profs = await people(moves.map(m => m.created_by));
+      const closedSet = new Set(closed.map(d => d.day));
+      const total = moves.reduce((a, m) => a + num(m.amount), 0);
+      const shownCats = allCats.filter(c => c.active || moves.some(m => m.category_id === c.id));
+      const COLS = ['var(--accent)', 'var(--blue)', 'var(--purple)', 'var(--green)', 'var(--yellow)', 'var(--red)'];
+      const colOf = id => COLS[Math.max(0, shownCats.findIndex(c => c.id === id)) % COLS.length];
+      const sumCat = id => moves.filter(m => m.category_id === id).reduce((a, m) => a + num(m.amount), 0);
+      const qs = (c) => `#/expense?from=${from}&to=${to}${c ? '&cat=' + c : ''}`;
+      const who = id => esc(profs.find(x => x.id === id)?.full_name || profs.find(x => x.id === id)?.email || '—');
+      const canEdit = can(EDITORS), canDel = can(DELETERS);
+      return `
+        <form class="card range" onsubmit="event.preventDefault();location.hash='#/expense?from='+document.getElementById('rFrom').value+'&to='+document.getElementById('rTo').value+'${cat ? '&cat=' + cat : ''}'">
+          <div class="field"><label for="rFrom">${t('from')}</label><input class="input num" type="date" id="rFrom" value="${from}"></div>
+          <div class="field"><label for="rTo">${t('to')}</label><input class="input num" type="date" id="rTo" value="${to}"></div>
+          <button class="btn">${t('view')}</button>
+          <button type="button" class="btn btn-primary" onclick="App.expense()">${ic('plus', 17)}${t('newExpense')}</button>
+        </form>
+        <section class="grid g4">
+          <a class="card kpi kpi-link ${!cat ? 'sel' : ''}" href="${qs('')}"><span class="lbl"><i style="background:var(--red)"></i>${t('allExpenses')}</span><span class="val">${money(total)}</span><span class="hint"><span class="num">${from} → ${to}</span></span></a>
+          ${shownCats.map(c => `<a class="card kpi kpi-link ${cat === c.id ? 'sel' : ''}" href="${qs(c.id)}"><span class="lbl"><i style="background:${colOf(c.id)}"></i>${esc(c.name)}</span><span class="val">${cat && cat !== c.id ? '<span class="muted num">·</span>' : money(sumCat(c.id))}</span><span class="hint">${moves.filter(m => m.category_id === c.id).length} ${t('ops')}</span></a>`).join('')}
+        </section>
+        <div class="card"><h2>${cat ? esc(allCats.find(c => c.id === cat)?.name || '') : t('expenseDetails')} <span>${money(total)}</span></h2>
+        ${moves.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>${t('day')}</th><th>${t('category')}</th><th>${t('expenseNote')}</th><th>${t('who')}</th><th style="text-align:end">${t('amount')}</th><th></th></tr></thead><tbody>
+          ${moves.map(m => { const open = !closedSet.has(m.day); return `<tr>
+            <td class="num muted" style="white-space:nowrap">${esc(m.day)}</td>
+            <td><span class="badge"><i class="kdot" style="background:${colOf(m.category_id)}"></i>${catName(m.category_id)}</span></td>
+            <td style="min-width:220px"><b style="font-weight:600;white-space:pre-line">${esc(m.note || '—')}</b></td>
+            <td class="muted">${who(m.created_by)}</td>
+            <td style="text-align:end;font-weight:800;white-space:nowrap;color:var(--red)">${money(m.amount)}</td>
+            <td><div class="row-actions">${open ? `${canEdit ? `<button class="btn btn-sm" onclick="App.editMove('${m.id}')">${t('edit')}</button>` : ''}${canDel ? `<button class="btn btn-sm btn-danger" onclick="App.delMove('${m.id}')" aria-label="${t('remove')}">${ic('x', 15)}</button>` : ''}` : `<span class="badge" title="${t('closedDay')}">🔒</span>`}</div></td></tr>`; }).join('')}
+          </tbody></table></div>` : `<div class="empty">${t('noMovements')}</div>`}</div>
+        ${canManage ? `<div class="card"><h2>${t('categories')}<button class="btn btn-sm" onclick="App.editCat()">${ic('plus', 15)}${t('addCategory')}</button></h2>
+          <div class="cat-list">${allCats.filter(c => c.active).map(c => `<span class="badge"><i class="kdot" style="background:${colOf(c.id)}"></i>${esc(c.name)}${(isAdmin() || c.office_id) ? ` <button class="linkbtn" style="color:var(--muted)" onclick="App.editCat('${c.id}')" aria-label="${t('edit')}">✎</button>` : ''}</span>`).join('')}</div></div>` : ''}`;
     },
   });
+
+  const WILAYAS = ['أدرار','الشلف','الأغواط','أم البواقي','باتنة','بجاية','بسكرة','بشار','البليدة','البويرة','تمنراست','تبسة','تلمسان','تيارت','تيزي وزو','الجزائر','الجلفة','جيجل','سطيف','سعيدة','سكيكدة','سيدي بلعباس','عنابة','قالمة','قسنطينة','المدية','مستغانم','المسيلة','معسكر','ورقلة','وهران','البيض','إليزي','برج بوعريريج','بومرداس','الطارف','تندوف','تيسمسيلت','الوادي','خنشلة','سوق أهراس','تيبازة','ميلة','عين الدفلى','النعامة','عين تموشنت','غرداية','غليزان','تيميمون','برج باجي مختار','أولاد جلال','بني عباس','عين صالح','عين قزام','تقرت','جانت','المغير','المنيعة'];
+
+  async function contactsPage(k) {
+    const list = (await loadContacts(true)).filter(c => c.kind === k);
+    const from = monthStart(), to = dzToday();
+    const moves = must(await sb.from('cash_movements').select('contact_id, kind, amount, parcels').eq('office_id', S.officeId).gte('day', from).lte('day', to).not('contact_id', 'is', null));
+    const agg = id => moves.filter(m => m.contact_id === id).reduce((a, m) => (a.amount += num(m.amount), a.parcels += num(m.parcels), a), { amount: 0, parcels: 0 });
+    const canEdit = can(EDITORS), isM = k === 'merchant';
+    const active = list.filter(c => c.active).length;
+    return `<section class="grid g4">
+        <div class="card kpi"><span class="lbl"><i style="background:var(--blue)"></i>${t(isM ? 'merchants' : 'workers')}</span><span class="val"><span class="num">${list.length}</span></span><span class="hint">${active} ${t('active')}</span></div>
+        <div class="card kpi"><span class="lbl"><i style="background:var(--green)"></i>${t(isM ? 'paidMonth' : 'collectedMonth')}</span><span class="val">${money(moves.filter(m => list.some(c => c.id === m.contact_id)).reduce((a, m) => a + num(m.amount), 0))}</span><span class="hint">${t('thisMonth')}</span></div>
+      </section>
+      <div class="card"><h2>${t(isM ? 'merchants' : 'workers')}
+        <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm" onclick="App.bulkContacts('${k}')">${t('bulkAdd')}</button><button class="btn btn-sm btn-primary" onclick="App.editContact(null,'${k}')">${ic('plus', 15)}${t(isM ? 'addMerchant' : 'addWorker')}</button></span></h2>
+      <div class="field" style="max-width:420px"><label for="cSearch" class="sr-only">${t('search')}</label><input class="input" id="cSearch" type="search" placeholder="${t('searchHint')}" oninput="App.filterRows(this.value)"></div>
+      ${list.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>${t(isM ? 'customerName' : 'name')}</th><th>${t('phone')}</th>${isM ? `<th>${t('wilaya')}</th>` : ''}<th>${t('parcelsCount')} · ${t('thisMonth')}</th><th>${t(isM ? 'paidMonth' : 'collectedMonth')}</th><th>${t('status')}</th><th></th></tr></thead><tbody>
+        ${list.map(c => { const a = agg(c.id); const srch = [c.name, c.business_name, c.phone, c.phone2, c.wilaya, c.address].filter(Boolean).join(' ').toLowerCase();
+          return `<tr data-search="${esc(srch)}"><td><b>${esc(c.name)}</b>${c.business_name ? `<small class="muted" style="display:block">${esc(c.business_name)}</small>` : ''}${c.notes ? `<small class="muted" style="display:block">${esc(c.notes)}</small>` : ''}</td>
+          <td class="num">${esc(c.phone || '—')}${c.phone2 ? `<small class="muted" style="display:block">${esc(c.phone2)}</small>` : ''}</td>
+          ${isM ? `<td>${esc(c.wilaya || '—')}${c.address ? `<small class="muted" style="display:block">${esc(c.address)}</small>` : ''}</td>` : ''}
+          <td class="num">${a.parcels}</td><td><b>${money(a.amount)}</b></td><td><span class="badge ${c.active ? 'green' : 'red'}">${t(c.active ? 'active' : 'inactive')}</span></td>
+          <td><div class="row-actions">${canEdit ? `<button class="btn btn-sm" onclick="App.editContact('${c.id}')">${t('edit')}</button>` : ''}</div></td></tr>`; }).join('')}
+        </tbody></table></div>` : `<div class="empty">${t('noData')}</div>`}</div>`;
+  }
 
   async function rangeReport(dir) {
     const p = params(), from = p.get('from') || monthStart(), to = p.get('to') || dzToday();
