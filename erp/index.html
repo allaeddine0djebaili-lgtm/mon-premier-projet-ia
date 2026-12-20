@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="WORLD EXPRESS — نظام تسيير مكاتب البريد السريع">
+<title>WORLD EXPRESS · ERP</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css?v=0.1.0">
+<script>
+  // apply saved theme before first paint (no flash)
+  (function () { try {
+    var p = localStorage.getItem('erp_theme') || 'system', l = localStorage.getItem('erp_lang') || 'ar';
+    var d = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
+    document.documentElement.dataset.theme = d; document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+  } catch (e) {} })();
+</script>
+</head>
+<body>
+<div id="auth" class="auth"><div class="spinner" role="status" aria-label="loading"></div></div>
+<div id="app" class="app hidden">
+  <aside id="sidebar" class="sidebar"></aside>
+  <main id="main" class="main"></main>
+</div>
+<script type="module" src="js/app.js?v=0.1.0"></script>
+</body>
+</html>
