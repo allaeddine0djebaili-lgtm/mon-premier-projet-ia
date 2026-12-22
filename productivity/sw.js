@@ -1,5 +1,5 @@
 /* Intajiyati service worker — يجعل التطبيق قابلاً للتثبيت ويعمل بدون إنترنت */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'intajiyati-' + VERSION;
 const CORE = [
   './',
@@ -9,12 +9,17 @@ const CORE = [
   './icons/icon-512.png',
   './icons/maskable-512.png',
   './icons/apple-touch-icon.png',
-  './icons/icon.svg'
+  './icons/icon.svg',
+  './ui.css?v=3',
+  './ui.js?v=3',
+  './fonts/readex-pro-arabic-wght-normal.woff2',
+  './fonts/readex-pro-latin-wght-normal.woff2',
+  './fonts/reem-kufi-arabic-wght-normal.woff2',
+  './fonts/reem-kufi-latin-wght-normal.woff2'
 ];
 // مكتبات خارجية تُحمَّل مسبقاً حتى يفتح التطبيق بدون إنترنت
 const EXTERNAL = [
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
-  'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap'
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'
 ];
 
 self.addEventListener('install', e => {

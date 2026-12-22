@@ -8,7 +8,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- PWA: تطبيق الهاتف -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0b0f17">
+<meta name="theme-color" content="#17152b">
 <meta name="description" content="إنتاجيتي — نظّم مهامك وعاداتك ووقتك في مكان واحد.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,8 +18,8 @@
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/readex-pro-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/reem-kufi-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <style>
 :root {
@@ -957,7 +957,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 
 /* ───────── Auth ───────── */
 let authMode = 'signin', authMsg = null;
-function applyChrome() { document.documentElement.lang = lang; document.documentElement.dir = LANGS[lang].dir; document.documentElement.dataset.theme = theme; { const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = theme === 'light' ? '#f4f6fb' : '#0b0f17'; } document.title = t('app') + ' — ' + t('tagline'); }
+function applyChrome() { document.documentElement.lang = lang; document.documentElement.dir = LANGS[lang].dir; document.documentElement.dataset.theme = theme; { const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = theme === 'light' ? '#eff0f8' : '#17152b'; } document.title = t('app') + ' — ' + t('tagline'); }
 const langSeg = fn => `<div class="seg" role="group" aria-label="${t('language')}">${Object.keys(LANGS).map(l => `<button type="button" class="${l === lang ? 'on' : ''}" onclick="${fn}('${l}')">${l.toUpperCase()}</button>`).join('')}</div>`;
 function setLang(l) { lang = l; ls.set('ps_lang', l); applyChrome(); user ? render() : renderAuth(); }
 function setTheme(th) { theme = th; ls.set('ps_theme', th); applyChrome(); render(); }
@@ -4915,5 +4915,8 @@ function iRiskAns(id, q, v) {
   if (isIOS && /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua)) setTimeout(() => show(true), 4000);
 })();
 </script>
+<!-- طبقة التصميم والتفاعل: تأتي أخيراً لتعدّل ما قبلها. عند تعديلها ارفع الرقم v هنا وفي sw.js -->
+<link rel="stylesheet" href="ui.css?v=3">
+<script src="ui.js?v=3"></script>
 </body>
 </html>
